@@ -51,7 +51,7 @@ class Precheck(unittest.TestCase):
         self.assertIn("redhat-ai-gateway-infra", output)
         self.assertIn("aigateway.modelsAsAService", output)
         self.assertIn("[PASS] maassubscriptions.maas.opendatahub.io/frontend-apps-subscription", output)
-        self.assertIn("[PASS] maasauthpolicies.maas.opendatahub.io/qwen-sandbox", output)
+        self.assertIn("[PASS] MaaSAuthPolicy — frontend-apps-sandbox", output)
         self.assertTrue(any("aitenants.maas.opendatahub.io" in c for c in calls))
 
     def test_existing_model_and_dashboard_precheck(self):
@@ -71,6 +71,13 @@ class Precheck(unittest.TestCase):
         self.assertIn("--set-model-endpoint", output)
         output, calls = self.invoke(*args, "--set-model-endpoint", MODEL_LB="1")
         self.assertIn("installation will publish https://maas.apps.test.invalid for all clients", output)
+        self.assertTrue(any("auth can-i patch maasmodelrefs.maas.opendatahub.io/granite" in c for c in calls))
+
+    def test_pending_endpoint_and_legacy_policy(self):
+        output, calls = self.invoke("sandbox", "--maas-model=shared/granite", "--precheck",
+                                    "--set-model-endpoint", PENDING_ENDPOINT="1", OLD_POLICY="1")
+        self.assertIn("endpoint pending", output)
+        self.assertIn("[PASS] MaaSAuthPolicy — qwen-sandbox", output)
         self.assertTrue(any("auth can-i patch maasmodelrefs.maas.opendatahub.io/granite" in c for c in calls))
 
     def test_multiple_failures(self):

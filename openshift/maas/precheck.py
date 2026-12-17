@@ -207,11 +207,15 @@ def existing_model():
         raise Missing("check model uniqueness, runtime, gateway and origin. For a gateway load balancer root, "
                       "review --set-model-endpoint with the model owner") from None
     target = plan["namespace"] + "/" + name
-    if plan["patch"]:
+    pending = plan.get("pending")
+    if plan["patch"] or (pending and SET_MODEL_ENDPOINT):
         if run("oc", "auth", "can-i", "patch", kind + "/" + name, "-n", plan["namespace"],
                "--request-timeout=12s") != "yes":
             raise Missing("patch permission required for " + target)
-        return f"{target} installation will publish {origin} for all clients"
+        if not pending:
+            return f"{target} installation will publish {origin} for all clients"
+    if pending:
+        return f"{target} endpoint pending. Step 8 will validate it after both grants are active"
     return target
 
 
@@ -367,6 +371,18 @@ def grant_free(kind, name, project):
     return refs[0].get("namespace") == project and refs[0].get("name") in ("qwen25-05b-llmd", "qwen25-05b-vllm")
 
 
+def check_policy(project):
+    kind = "maasauthpolicies.maas.opendatahub.io"
+    current, legacy = f"frontend-apps-{project}", f"qwen-{project}"
+    if read(kind, legacy, MAAS):
+        if read(kind, current, MAAS):
+            raise Missing(f"both {legacy} and {current} exist")
+        current = legacy
+    if not grant_free(kind, current, project):
+        raise Missing(f"conflicting policy {current}")
+    return current
+
+
 def permissions(project):
     def allowed(verb, kind, *scope):
         return run("oc", "auth", "can-i", verb, kind, *scope, "--request-timeout=12s") == "yes"
@@ -413,10 +429,10 @@ def installation(project):
         check("Application and Keycloak hosts", lambda: routes_free(project), "Resolve conflicting OpenShift Routes.")
         check("Shared OIDC issuer", lambda: issuer_free(project),
               "Review the current tenant issuer and client before considering --replace-oidc.")
-        for kind, name in (("maassubscriptions.maas.opendatahub.io", "frontend-apps-subscription"),
-                           ("maasauthpolicies.maas.opendatahub.io", f"qwen-{project}")):
-            check(f"{kind}/{name}", lambda: grant_free(kind, name, project),
-                  "Review ownership and model references in models-as-a-service before installing.")
+        action = "Review ownership and model references in models-as-a-service before installing."
+        kind, name = "maassubscriptions.maas.opendatahub.io", "frontend-apps-subscription"
+        check(f"{kind}/{name}", lambda: grant_free(kind, name, project), action)
+        check("MaaSAuthPolicy", lambda: check_policy(project), action)
     else:
         report("WARN", "No project supplied", "Include a project name to check Routes, OIDC, ownership and project permissions.")
 

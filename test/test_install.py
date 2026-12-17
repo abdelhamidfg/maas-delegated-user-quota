@@ -41,6 +41,7 @@ class Setup(unittest.TestCase):
         result = subprocess.run([ROOT / "install.sh", "sandbox", *args], env=self.env,
                                 text=True, capture_output=True, timeout=60)
         self.assertEqual(result.returncode == 0, success, result.stderr)
+        self.stderr = result.stderr
         return result.stdout
 
     def read(self, name):
@@ -110,7 +111,7 @@ class Setup(unittest.TestCase):
                                     "ExternalProvider", "InferencePool", "Gateway", "HTTPRoute"})
             self.assertNotEqual(name, model)
         for kind, name, access in [("MaaSSubscription", "frontend-apps-subscription", "owner"),
-                                   ("MaaSAuthPolicy", "qwen-sandbox", "subjects")]:
+                                   ("MaaSAuthPolicy", "frontend-apps-sandbox", "subjects")]:
             doc = docs[kind, name]
             self.assertEqual(doc["metadata"]["namespace"], "models-as-a-service")
             self.assertEqual(doc["spec"][access], {"groups": [{"name": "standard-users"}]})
@@ -183,6 +184,31 @@ class Setup(unittest.TestCase):
         self.assertFalse((self.tmp / "model-override").exists())
         self.assertFalse((self.tmp / "namespace-sandbox").exists())
 
+    def test_endpoint_first_published_after_grants(self):
+        self.env["LATE_ENDPOINT"] = "https://lb.invalid"
+        self.install("--maas-model=shared/granite", "--set-model-endpoint")
+        self.assertEqual((self.tmp / "model-override").read_text(), "https://maas.apps.test.invalid")
+        waits = (self.tmp / "waits").read_text()
+        self.assertLess(waits.index("=Ready maasmodelref/"), waits.index("jsonpath={.status.endpoint}"))
+        self.assertTrue((self.tmp / "helm-values").exists())
+
+    def test_late_endpoint_requires_approval_and_can_resume(self):
+        self.env["LATE_ENDPOINT"] = "https://lb.invalid"
+        self.install("--maas-model=shared/granite", success=False)
+        self.assertIn("--set-model-endpoint", self.stderr)
+        self.assertIn("https://lb.invalid", self.stderr)
+        self.assertFalse((self.tmp / "model-override").exists())
+        self.assertFalse((self.tmp / "helm-values").exists())
+        self.install("--maas-model", "shared/granite", "--set-model-endpoint")
+        self.assertTrue((self.tmp / "helm-values").exists())
+
+    def test_late_unrelated_endpoint_is_never_patched(self):
+        self.env["LATE_ENDPOINT"] = "https://lb.invalid.evil.example"
+        self.install("--maas-model=shared/granite", "--set-model-endpoint", success=False)
+        self.assertIn("unknown host", self.stderr)
+        self.assertFalse((self.tmp / "model-override").exists())
+        self.assertFalse((self.tmp / "helm-values").exists())
+
     def test_reuse_gateway_override_rerun_and_cleanup(self):
         self.env["REUSE_ENDPOINT"] = "https://lb.invalid/"
         self.install("--maas-model", "granite", "--set-model-endpoint")
@@ -200,7 +226,7 @@ class Setup(unittest.TestCase):
         self.assertFalse(list(self.tmp.glob("llminferenceservice-*")))
         self.assertFalse(list(self.tmp.glob("maasmodelref-*")))
         self.assertFalse((self.tmp / "gateway").exists())
-        for grant in ("maassubscription-frontend-apps-subscription", "maasauthpolicy-qwen-sandbox"):
+        for grant in ("maassubscription-frontend-apps-subscription", "maasauthpolicy-frontend-apps-sandbox"):
             ref, = self.read(grant)["spec"]["modelRefs"]
             self.assertEqual((ref["namespace"], ref["name"]), ("shared", "granite"))
         endpoint = "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
@@ -243,7 +269,7 @@ class Setup(unittest.TestCase):
         self.assertIn("--for=jsonpath={.status.phase}=Ready maasmodelref/granite", waits)
         self.assertEqual(waits.count("--for=jsonpath={.status.phase}=Active"), 2)
         self.assertIn("maassubscriptions.maas.opendatahub.io/frontend-apps-subscription", waits)
-        self.assertIn("maasauthpolicies.maas.opendatahub.io/qwen-sandbox", waits)
+        self.assertIn("maasauthpolicies.maas.opendatahub.io/frontend-apps-sandbox", waits)
         self.assertLess(waits.rindex("=Active"), waits.index("=Ready maasmodelref/"))
         model_ref = self.read("maassubscription-frontend-apps-subscription")["spec"]["modelRefs"][0]
         self.assertEqual(model_ref["tokenRateLimits"][0]["limit"], 5000)
@@ -280,7 +306,7 @@ class Setup(unittest.TestCase):
         unrelated.write_text("{}")
         self.install("--cleanup")
         self.assertFalse((self.tmp / "maassubscription-frontend-apps-subscription").exists())
-        self.assertFalse((self.tmp / "maasauthpolicy-qwen-sandbox").exists())
+        self.assertFalse((self.tmp / "maasauthpolicy-frontend-apps-sandbox").exists())
         self.assertTrue(unrelated.exists())
 
     def test_governance_timeout_and_invalid_endpoint_stop_chatbots(self):
@@ -290,7 +316,7 @@ class Setup(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("GovernanceAttached=False (NoPairingFound)", result.stderr)
         self.assertTrue((self.tmp / "maassubscription-frontend-apps-subscription").exists())
-        self.assertTrue((self.tmp / "maasauthpolicy-qwen-sandbox").exists())
+        self.assertTrue((self.tmp / "maasauthpolicy-frontend-apps-sandbox").exists())
         self.assertFalse((self.tmp / "helm-values").exists())
         del self.env["FAIL_WAIT"]
         self.env["REUSE_ENDPOINT"] = "https://unrelated.invalid/"
@@ -332,6 +358,10 @@ class Setup(unittest.TestCase):
         self.install("--maas-model", "shared/granite")
         for name in grants:
             self.assertEqual(self.read(name)["spec"]["modelRefs"][0]["name"], "granite")
+
+        self.assertFalse((self.tmp / "maasauthpolicy-frontend-apps-sandbox").exists())
+        self.install("--cleanup")
+        self.assertFalse((self.tmp / "maasauthpolicy-qwen-sandbox").exists())
 
     def test_refuse_subscription_owned_by_another_project(self):
         project = self.mock_project()

@@ -31,9 +31,11 @@ Step 8 applies both resources in `models-as-a-service` for the Keycloak group `s
 | Manifest | Resource | Purpose |
 | --- | --- | --- |
 | [subscription.yaml](subscription.yaml) | `frontend-apps-subscription` | Sets the token rate limit on the selected model |
-| [auth-policy.yaml](auth-policy.yaml) | `qwen-<project>` | Authorizes the group to use that model |
+| [auth-policy.yaml](auth-policy.yaml) | `frontend-apps-<project>` | Authorizes the group to use that model |
 
-The policy name stays the same for compatibility regardless of which model you select. Only one project can own the subscription at a time. The installer verifies grant ownership and records the target as `namespace/name`. To switch references, rerun with the same application project and a new `--maas-model` value. The installer updates both grants after validating the new reference. Existing workloads and gateway rules from earlier installations remain in place.
+The policy name identifies the chatbot project. The `spec.modelRefs` field in both grants selects the model. For example, a new installation with `./install.sh demo6 --maas-model=llm/llama-scout-17b` creates `frontend-apps-demo6` and points both grants at `llm/llama-scout-17b`. Older installations use `qwen-<project>` even for other models. Reruns and cleanup reuse that policy after verifying ownership. Offline preview always shows the new name.
+
+Only one project can own the subscription at a time. To switch references, rerun with the same application project and a new `--maas-model` value. The installer updates both grants after validating the new reference. Existing workloads and gateway rules from earlier installations remain in place.
 
 The default limit is 500 tokens per four minutes. The existing variable `MAAS_TOKENS_PER_MINUTE` changes the count for this four-minute window. Supply any custom value on each run.
 
@@ -50,7 +52,15 @@ The chatbot checks the origin of model URLs before sending an API key. On some c
 ./install.sh demo3 --maas-model rhoai-deploy/qwen25-05b-maas --set-model-endpoint
 ```
 
-Precheck reports the planned override and checks patch permission without writing. During installation, step 8 can set `spec.endpointOverride` to the public MaaS origin only for a root HTTPS URL whose hostname matches a current `maas-default-gateway` status address. It refuses unrelated hosts, other explicit overrides and load balancer URLs with model paths. The patch checks the reference UID and resource version, then the installer waits for the controller to update `status.endpoint` before publishing grants. The override persists after cleanup. Subsequent runs can omit `--set-model-endpoint` and keep `--maas-model`.
+Precheck reports the planned override or a pending endpoint and checks patch permission when needed without writing. Step 8 checks the endpoint before applying the grants and again when the model becomes Ready. Some models only publish an endpoint after both grants become Active.
+
+If step 8 stops because the model advertises the gateway load balancer, keep the project and grants. After confirming the public Route and obtaining model owner approval, rerun the same command with `--set-model-endpoint` as shown for `demo6` below.
+
+```sh
+./install.sh demo6 --maas-model llm/llama-scout-17b --set-model-endpoint
+```
+
+This option sets `spec.endpointOverride` only for a root HTTPS URL whose hostname matches a current `maas-default-gateway` status address. The installer refuses unrelated hosts, conflicting explicit overrides and load balancer URLs with model paths. The patch checks the reference UID and resource version. The installer waits for the controller to update `status.endpoint` and verifies the result. The override affects all clients and persists after cleanup. Subsequent runs can omit `--set-model-endpoint` and keep `--maas-model`.
 
 ## Read-only precheck
 
@@ -80,7 +90,7 @@ The report checks local tools, OpenShift and OpenShift AI versions, Operator sta
 ```sh
 oc get maasmodelref qwen25-05b-maas -n rhoai-deploy -o yaml
 oc get maassubscription frontend-apps-subscription -n models-as-a-service
-oc get maasauthpolicy qwen-demo3 -n models-as-a-service
+oc get maasauthpolicy -n models-as-a-service -l app.kubernetes.io/instance=demo3
 ```
 
 Check that both grants are Active and that the reference is Ready. For `GovernanceAttached=False` with `NoPairingFound`, compare the namespace and name in both grants with the selected reference. If the MaaS controller webhook has no ready endpoints, the installer retries grant admission for up to two minutes. Check controller health before rerunning the same command.

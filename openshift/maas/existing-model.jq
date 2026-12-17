@@ -8,7 +8,7 @@
 | .metadata.namespace as $namespace
 | .spec.endpointOverride as $specOverride
 | .status.endpoint as $endpoint
-| {namespace: $namespace, uid: .metadata.uid, patch: []} as $plan
+| {namespace: $namespace, uid: .metadata.uid, ready: (.status.phase == "Ready"), patch: []} as $plan
 | if .metadata.deletionTimestamp or ($namespace // "") == "" then error("MaaSModelRef is unavailable")
   elif .status.phase != "Ready" and
     (any(.status.conditions[]?; .type == "RuntimeReady" and .status == "True") | not)
@@ -18,14 +18,15 @@
        .status.httpRouteNamespace != $namespace or (.status.httpRouteName // "") == ""
     then error("MaaSModelRef must use openshift-ingress/maas-default-gateway")
   elif ($endpoint // "") == "" then
-    if .status.phase == "Ready" then error("Ready MaaSModelRef has no endpoint") else $plan end
+    if $plan.ready then error("Ready MaaSModelRef has no endpoint") else $plan + {pending: true} end
   elif $endpoint == $origin or ($endpoint | startswith($origin + "/")) then $plan
   elif ($specOverride // "") != "" and $specOverride != $origin then
     error("MaaSModelRef has a different explicit endpointOverride. Review it with the model owner.")
   elif any($addresses[]?; .type == "Hostname" and
       ($endpoint == ("https://" + .value) or $endpoint == ("https://" + .value + "/"))) then
     if $allow != true then
-      error("MaaSModelRef advertises the gateway load balancer. With model owner approval, use --set-model-endpoint to publish " + $origin + " for all clients.")
+      error("MaaSModelRef " + $namespace + "/" + $name + " advertises the gateway load balancer " + $endpoint +
+            ". With model owner approval, rerun with --set-model-endpoint to publish " + $origin + " for all clients.")
     elif $specOverride == $origin then $plan + {wait: true}
     elif (.metadata.uid // "") == "" or (.metadata.resourceVersion // "") == "" then
       error("Missing model identity or resource version")

@@ -66,6 +66,9 @@ if kind == "maasmodelrefs.maas.opendatahub.io":
     ref = json.loads(Path(__file__).with_name("existing-model.json").read_text())
     if os.getenv("MODEL_LB"):
         ref["status"]["endpoint"] = "https://lb.invalid/"
+    if os.getenv("PENDING_ENDPOINT"):
+        del ref["status"]["endpoint"]
+        ref["status"].update(phase="Pending", conditions=[{"type": "RuntimeReady", "status": "True"}])
     if "-A" in args:
         collection(ref)
     assert ns == "shared" and name == "granite"
@@ -128,6 +131,11 @@ if kind == "maassubscriptions.maas.opendatahub.io":
     if broken:
         emit({"metadata": {"labels": {"app.kubernetes.io/instance": "other"}}, "spec": {"modelRefs": []}})
     sys.exit(0)
+if kind == "maasauthpolicies.maas.opendatahub.io" and name == "qwen-sandbox" and os.getenv("OLD_POLICY"):
+    emit({"metadata": {"labels": {"app.kubernetes.io/managed-by": "maas-chatbot-setup",
+                                   "app.kubernetes.io/instance": "sandbox"},
+                        "annotations": {"maas-chatbot-setup/model-ref": "shared/granite"}},
+          "spec": {"modelRefs": [{"namespace": "shared", "name": "granite"}]}})
 if kind in ("namespace", "maasauthpolicies.maas.opendatahub.io"):
     sys.exit(0)
 raise AssertionError(args)

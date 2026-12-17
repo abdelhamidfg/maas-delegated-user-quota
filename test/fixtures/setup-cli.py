@@ -45,6 +45,13 @@ def existing_ref():
     ref = json.loads(Path(__file__).with_name("existing-model.json").read_text())
     if os.getenv("REUSE_ENDPOINT"):
         ref["status"]["endpoint"] = os.environ["REUSE_ENDPOINT"]
+    if os.getenv("LATE_ENDPOINT"):
+        ref["spec"]["modelRef"] = {"kind": "ExternalModel", "name": "granite"}
+        if paired:
+            ref["status"]["endpoint"] = os.environ["LATE_ENDPOINT"]
+        else:
+            del ref["status"]["endpoint"]
+            ref["status"].update(phase="Pending", conditions=[{"type": "RuntimeReady", "status": "True"}])
     if os.getenv("REUSE_OVERRIDE"):
         ref["spec"]["endpointOverride"] = os.environ["REUSE_OVERRIDE"]
     if override_file.exists():
@@ -72,7 +79,8 @@ def targets_model(filename):
     return path.exists() and json.loads(path.read_text())["spec"]["modelRefs"][0]["name"] == "granite"
 
 
-paired = targets_model("maassubscription-frontend-apps-subscription") and targets_model("maasauthpolicy-qwen-sandbox")
+paired = targets_model("maassubscription-frontend-apps-subscription") and any(
+    targets_model("maasauthpolicy-" + name) for name in ("frontend-apps-sandbox", "qwen-sandbox"))
 assert not any(term in " ".join(args).lower() for term in
                ("externalmodel", "llminferenceservice", "inferencepool", "serviceentries.networking.istio.io", "openshift-ai-inference"))
 if verb == "whoami":
@@ -133,6 +141,7 @@ elif kind.startswith(("maassubscriptions.", "maasauthpolicies.")):
     path = root / {
         "maassubscriptions.maas.opendatahub.io/frontend-apps-subscription": "maassubscription-frontend-apps-subscription",
         "maasauthpolicies.maas.opendatahub.io/qwen-sandbox": "maasauthpolicy-qwen-sandbox",
+        "maasauthpolicies.maas.opendatahub.io/frontend-apps-sandbox": "maasauthpolicy-frontend-apps-sandbox",
     }[kind]
     if verb == "get":
         if path.exists():

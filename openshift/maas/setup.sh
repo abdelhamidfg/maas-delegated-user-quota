@@ -3,12 +3,25 @@ export MODEL_NAME=${EXISTING_MODEL##*/} MODEL_NS=
 if [[ "$EXISTING_MODEL" == */* ]]; then MODEL_NS=${EXISTING_MODEL%/*}; fi
 maas_gateway=(gateway.gateway.networking.k8s.io maas-default-gateway -n openshift-ingress)
 export MAAS_SUBSCRIPTION=frontend-apps-subscription
-export MAAS_AUTH_POLICY="qwen-$DEPLOYMENT_NS"
+export MAAS_AUTH_POLICY="frontend-apps-$DEPLOYMENT_NS"
 export MAAS_TOKENS_PER_MINUTE=${MAAS_TOKENS_PER_MINUTE:-500}
 if ! "$CLEANUP"; then
     [[ "$MAAS_TOKENS_PER_MINUTE" =~ ^([1-9][0-9]{0,8}|1000000000)$ ]] ||
         die 'MAAS_TOKENS_PER_MINUTE must be an integer from 1 to 1000000000.'
 fi
+
+# Reuse an earlier installation's policy in place. model_access verifies
+# ownership before applying or removing either grant.
+select_auth_policy() {
+    local kind=maasauthpolicies.maas.opendatahub.io legacy="qwen-$DEPLOYMENT_NS" old current
+    old=$(oc get "$kind/$legacy" -n models-as-a-service --ignore-not-found -o name)
+    if [[ -n "$old" ]]; then
+        current=$(oc get "$kind/$MAAS_AUTH_POLICY" -n models-as-a-service --ignore-not-found -o name)
+        [[ -z "$current" ]] || die "Both $legacy and $MAAS_AUTH_POLICY exist. Review policy ownership before continuing."
+        MAAS_AUTH_POLICY=$legacy
+        log_info "Found legacy MaaSAuthPolicy $legacy. Its model is specified by spec.modelRefs."
+    fi
+}
 
 grant_manifest() {
     envsubst '${MODEL_NS} ${MODEL_NAME} ${MAAS_SUBSCRIPTION} ${MAAS_AUTH_POLICY} ${DEPLOYMENT_NS} ${MAAS_TOKENS_PER_MINUTE}' \
@@ -33,26 +46,37 @@ resolve_existing_model() {
     local plan
     plan=$(existing_model_plan) || die "Cannot use MaaSModelRef/$EXISTING_MODEL."
     MODEL_NS=$(jq -er .namespace <<<"$plan")
-    MODEL_UID=$(jq -r '.uid // ""' <<<"$plan")
+    MODEL_UID=$(jq -er '.uid | select(length > 0)' <<<"$plan") || die 'Missing MaaSModelRef UID.'
     if jq -e '.patch | length > 0' <<<"$plan" >/dev/null; then
         log_info "Step 8 will publish $MAAS_BASE_URL for all clients of $MODEL_NS/$MODEL_NAME."
+    elif jq -e '.pending' <<<"$plan" >/dev/null; then
+        log_info "The model endpoint is pending. Step 8 will check it after both grants are active."
     fi
     log_info "Reusing MaaSModelRef $MODEL_NS/$MODEL_NAME for standard-users."
 }
 
-set_model_endpoint() {
-    local plan patch
-    # Step 8 can be minutes after lookup. Recheck the scoped reference and gateway.
-    plan=$(existing_model_plan) || die "Cannot verify $MODEL_NS/$MODEL_NAME before setting its endpoint."
-    jq -e --arg uid "$MODEL_UID" '.uid == $uid and $uid != ""' <<<"$plan" >/dev/null ||
+# Governance can publish a load balancer URL only after the grants become
+# active. Use the same gateway, origin and opt-in checks at both stages.
+verify_model_endpoint() {
+    local stage=$1 plan patch
+    plan=$(existing_model_plan) || die "Cannot verify MaaSModelRef $MODEL_NS/$MODEL_NAME $stage."
+    jq -e --arg uid "$MODEL_UID" '.uid == $uid' <<<"$plan" >/dev/null ||
         die 'The selected MaaSModelRef changed during installation. Review and retry.'
+    if [[ "$stage" == published ]]; then
+        jq -e '.ready' <<<"$plan" >/dev/null || die "MaaSModelRef $MODEL_NS/$MODEL_NAME is no longer Ready."
+    fi
     patch=$(jq -c '.patch' <<<"$plan")
     if [[ "$patch" != '[]' ]]; then
+        log_info "Setting the shared endpoint for $MODEL_NS/$MODEL_NAME to $MAAS_BASE_URL."
         oc patch maasmodelrefs.maas.opendatahub.io "$MODEL_NAME" -n "$MODEL_NS" --type=json -p "$patch" ||
             die "Could not update $MODEL_NS/$MODEL_NAME. Check patch permissions or concurrent changes."
     fi
     if jq -e '.wait' <<<"$plan" >/dev/null; then
         wait_maas_resource "$MODEL_NS" "maasmodelref/$MODEL_NAME" "jsonpath={.status.endpoint}=$MAAS_BASE_URL"
+        plan=$(existing_model_plan) || die "Cannot verify $MODEL_NS/$MODEL_NAME after endpoint update."
+        jq -e --arg uid "$MODEL_UID" --arg stage "$stage" '
+            .uid == $uid and (.wait | not) and (.pending | not) and ($stage != "published" or .ready)
+        ' <<<"$plan" >/dev/null || die "MaaSModelRef $MODEL_NS/$MODEL_NAME changed during endpoint update."
     fi
 }
 
@@ -143,24 +167,11 @@ wait_maas_resource() {
     fi
 }
 
-# MaaS withholds the endpoint until the model has both grants. Validate the
-# route before granting access and require the public endpoint afterwards.
-check_model_route() {
-    oc -n "$MODEL_NS" get maasmodelref "$MODEL_NAME" -o json |
-        jq -e --arg origin "$MAAS_BASE_URL" --arg stage "$1" --arg ns "$MODEL_NS" '
-            .status | .httpRouteGatewayName == "maas-default-gateway" and
-            .httpRouteGatewayNamespace == "openshift-ingress" and
-            .httpRouteNamespace == $ns and (.httpRouteName | length > 0) and
-            (if (.endpoint // "") == "" then $stage == "runtime"
-             else .endpoint == $origin or (.endpoint | startswith($origin + "/")) end)' >/dev/null ||
-        die "MaaSModelRef/$MODEL_NAME must resolve through maas-default-gateway at $MAAS_BASE_URL."
-}
-
 publish_model_access() {
-    check_model_route runtime
-    log_info "Runtime ready. Applying MaaS subscription $MAAS_SUBSCRIPTION and authorization policy $MAAS_AUTH_POLICY."
+    verify_model_endpoint runtime
+    log_info "Applying MaaS subscription $MAAS_SUBSCRIPTION and authorization policy $MAAS_AUTH_POLICY for $MODEL_NS/$MODEL_NAME."
     model_access publish
     wait_maas_resource "$MODEL_NS" "maasmodelref/$MODEL_NAME" 'jsonpath={.status.phase}=Ready'
-    check_model_route published
+    verify_model_endpoint published
     log_info "$MODEL_NAME is Ready. MaaS subscription $MAAS_SUBSCRIPTION grants standard-users $MAAS_TOKENS_PER_MINUTE tokens per configured window."
 }

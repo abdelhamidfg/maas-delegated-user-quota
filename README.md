@@ -61,7 +61,7 @@ In the Keycloak `ai-apps` realm, **Alice (`alice`) and Bob (`bob`) are both memb
 
 <img src="docs/images/quota-users-and-apps.png" width="650" alt="Alice and Bob belong to standard-users. Both chatbots use frontend-apps-subscription to access the same model with a separate 500-token allowance for each user every four minutes.">
 
-The [`MaaSSubscription`](openshift/maas/subscription.yaml) named `frontend-apps-subscription` lists `standard-users` as its owner group and sets the model's token limit. The matching [`MaaSAuthPolicy`](openshift/maas/auth-policy.yaml) authorizes members of that group to use the model. Both resources refer to the group, so adding a user to `standard-users` grants the same access without editing either manifest.
+The [`MaaSSubscription`](openshift/maas/subscription.yaml) named `frontend-apps-subscription` lists `standard-users` as its owner group and sets the model's token limit. The matching [`MaaSAuthPolicy`](openshift/maas/auth-policy.yaml), named `frontend-apps-<project>` on new installations, authorizes members of that group to use the model. Both resources refer to the group, so adding a user to `standard-users` grants the same access without editing either manifest.
 
 **Group membership determines access. MaaS tracks usage per user.** By default, Alice has 500 tokens per four-minute window for this subscription and model across both chatbots. Bob has a separate 500-token allowance. If Alice exhausts hers on mobile, her web requests also receive HTTP 429 until the window resets. Bob can still use his remaining tokens.
 
@@ -130,7 +130,7 @@ Choose a new chatbot project or the installer project that already owns `fronten
    ./install.sh "$PROJECT" --maas-model "$MODEL"
    ```
 
-The installer leaves model workloads and gateway listeners untouched. Review the [shared endpoint override](openshift/maas/README.md#shared-endpoint-override) before using `--set-model-endpoint` and [tenant ownership](openshift/keycloak/README.md#what-changes-on-the-shared-tenant) before using `--replace-oidc`. To change the token count for the four-minute window, set `MAAS_TOKENS_PER_MINUTE` on each install or rerun.
+The installer leaves model workloads and gateway listeners untouched. If step 8 reports the gateway load balancer URL, keep the project and grants. You can resume the installation after verifying the public MaaS Route with the model owner. Review the [shared endpoint override](openshift/maas/README.md#shared-endpoint-override) before using `--set-model-endpoint` and [tenant ownership](openshift/keycloak/README.md#what-changes-on-the-shared-tenant) before using `--replace-oidc`. To change the token count for the four-minute window, set `MAAS_TOKENS_PER_MINUTE` on each install or rerun.
 
 For an existing Keycloak realm and application Secrets, follow the [application-only Helm or YAML deployment](docs/operations.md#deploy-from-quay).
 

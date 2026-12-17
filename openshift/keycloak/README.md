@@ -52,7 +52,7 @@ If another issuer or client is configured, the script stops before installation.
 
 The installer adds `alice` and `bob` to the new `ai-apps` realm alongside the two service accounts. Both users belong to `standard-users` and can log in with `openshift` without a first-login password reset. This password is public. Use these accounts only in an isolated demo. Disable them or change their passwords in Keycloak after testing.
 
-The installer creates the MaaS subscription `frontend-apps-subscription` and the authorization policy `qwen-<project-name>` for `standard-users`. Only one project can own this subscription in `models-as-a-service` at a time. In either chatbot, select `frontend-apps-subscription` and then the model supplied through `--maas-model`. All group members can use this demo model.
+The installer creates the MaaS subscription `frontend-apps-subscription` and the authorization policy `frontend-apps-<project-name>` for `standard-users`. Reruns reuse a managed legacy policy named `qwen-<project-name>` if present. Only one project can own this subscription in `models-as-a-service` at a time. In either chatbot, select `frontend-apps-subscription` and then the model supplied through `--maas-model`. All group members can use this demo model.
 
 **Existing installations** — The Operator skips an existing realm. To migrate an older installation, add the users and group memberships in Keycloak and update the client URLs, application `APP_ORIGIN` settings and Route hosts together. Rerunning the installer alone cannot migrate the old hosts or add accounts to a live realm.
 
@@ -89,7 +89,7 @@ Cleanup uses `oc` and `jq`. It also accepts `./install.sh --cleanup maas-chatbot
 
 1. If the project exists, the script checks for the label `app.kubernetes.io/managed-by=maas-chatbot-setup`. A missing or different label stops cleanup before any resources change.
 2. The script removes `spec.oidc` on the AITenant or `spec.externalOIDC` on the older Tenant only when the issuer matches this project's `ai-apps` realm and the client is `maas`. A conflicting update or failed patch stops project deletion. If the tenant uses another issuer or client, cleanup leaves its configuration unchanged and proceeds with project deletion.
-3. The script removes the managed `frontend-apps-subscription` subscription and `qwen-<project-name>` authorization policy from `models-as-a-service`. Both must match the ownership labels and model reference if present.
+3. The script removes the managed `frontend-apps-subscription` subscription and its authorization policy (`frontend-apps-<project-name>` or the legacy `qwen-<project-name>`) from `models-as-a-service`. Both must match the ownership labels and model reference if present.
 4. The script deletes the project and waits up to five minutes. You can rerun cleanup after a partial removal. If the project is already gone, it still checks for a matching leftover OIDC configuration.
 
 Cleanup preserves the shared MaaS tenant and unrelated models, policies and subscriptions. It leaves the gateway configuration, shared dashboard and model references in other projects intact. Any shared endpoint override persists. If installation used `--replace-oidc`, cleanup clears the matching demo configuration without restoring the previous provider.

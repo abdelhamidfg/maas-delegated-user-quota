@@ -51,10 +51,15 @@ set_mode() {
 while (( $# )); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        --maas-model)
-            [[ -z "$EXISTING_MODEL" && -n "${2:-}" ]] || die 'Supply one --maas-model [namespace/]name.'
-            EXISTING_MODEL=$2
-            shift
+        --maas-model|--maas-model=*)
+            [[ -z "$EXISTING_MODEL" ]] || die 'Supply one --maas-model [namespace/]name.'
+            if [[ "$1" == --maas-model ]]; then
+                EXISTING_MODEL=${2:-}
+                shift
+            else
+                EXISTING_MODEL=${1#*=}
+            fi
+            [[ -n "$EXISTING_MODEL" ]] || die 'Supply one --maas-model [namespace/]name.'
             label='[a-z0-9]([a-z0-9-]*[a-z0-9])?'
             [[ "$EXISTING_MODEL" =~ ^($label/)?$label(\.$label)*$ ]] ||
                 die 'Use --maas-model name or namespace/name with valid DNS names.'
@@ -226,6 +231,7 @@ cleanup() {
         die "Refusing cleanup. Project $DEPLOYMENT_NS is not managed by this installer."
     fi
 
+    select_auth_policy
     model_access check
     log_step "Checking MaaS OIDC settings for $OIDC_ISSUER"
     state=$(read_tenant --ignore-not-found)
@@ -285,6 +291,7 @@ tenant_state=$(read_tenant)
 check_issuer "$tenant_state"
 check_model_platform
 resolve_existing_model
+select_auth_policy
 model_access check
 if "$DASHBOARD"; then
     oc get crd persesdashboards.perses.dev -o name >/dev/null &&
@@ -406,7 +413,6 @@ log_step '7. Configuring external OIDC on the MaaS tenant'
 configure_maas
 
 log_step "8. Connecting to existing MaaSModelRef $MODEL_NS/$MODEL_NAME"
-if "$SET_MODEL_ENDPOINT"; then set_model_endpoint; fi
 publish_model_access
 
 log_step '9. Configuring and deploying both chatbots from the shared image'
