@@ -1,0 +1,17 @@
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: ${MAAS_AUTH_POLICY}
+  namespace: models-as-a-service
+  labels:
+    app.kubernetes.io/managed-by: maas-chatbot-setup
+    app.kubernetes.io/instance: "${DEPLOYMENT_NS}"
+  annotations:
+    maas-chatbot-setup/model-ref: "${MODEL_NS}/${MODEL_NAME}"
+spec:
+  subjects:
+    groups:
+      - name: standard-users
+  modelRefs:
+    - name: "${MODEL_NAME}"
+      namespace: "${MODEL_NS}"

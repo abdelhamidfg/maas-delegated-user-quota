@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="670" viewBox="0 0 1160 670" role="img" aria-labelledby="title description">
+  <title id="title">Keycloak clients and model access in the MaaS chatbot demo</title>
+  <desc id="description">Inside the ai-apps realm, chatbot-web and chatbot-mobile handle OIDC sign-in. Both backends authenticate as the shared maas client to exchange the user's access token. The exchanged token lets each backend request ephemeral subscription keys from the MaaS API. The MaaS gateway checks the key and token limit before forwarding chat requests to the model. Application metrics flow through OpenTelemetry and Prometheus into Perses.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 8 4 0 8Z" fill="#465976"/>
+    </marker>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#182941;text-anchor:middle}
+      .section{font-size:14px;font-weight:bold;letter-spacing:1.5px;text-anchor:start;fill:#526980}
+      .name{font-size:22px;font-weight:bold}
+      .info{font-size:16px;fill:#43566d}
+      .step{font-size:16px;font-weight:bold;fill:#384c68}
+      .box{fill:#fff;stroke:#b7c6d6;stroke-width:1.4}
+      .flow{fill:none;stroke:#465976;stroke-width:2;marker-end:url(#arrow)}
+      .both{marker-start:url(#arrow)}
+      .client{font-size:19px;font-weight:bold;fill:#5036ae}
+      .white{fill:white}
+    </style>
+  </defs>
+  <rect width="1160" height="670" rx="20" fill="#f6f8fb"/>
+  <rect x="201" y="24" width="504" height="482" rx="16" fill="#eeebff" stroke="#cec5fc"/>
+  <text class="section" x="223" y="56">CHATBOT PROJECT</text>
+
+  <g id="ai-apps-realm">
+    <rect class="box" x="223" y="77" width="460" height="184" rx="13"/>
+    <text class="name" x="453" y="114">Keycloak · ai-apps realm</text>
+    <rect x="237" y="133" width="210" height="112" rx="10" fill="#f3efff" stroke="#d3c7fa"/>
+    <text class="step" x="342" y="160">Sign-in clients</text>
+    <text class="client" x="342" y="194">chatbot-web</text>
+    <text class="client" x="342" y="220">chatbot-mobile</text>
+    <rect x="459" y="133" width="210" height="112" rx="10" fill="#e1f4f3" stroke="#54b1a6" stroke-width="1.6"/>
+    <text class="step" x="564" y="160">Token exchange client</text>
+    <text x="564" y="199" style="font-size:30px;font-weight:bold;fill:#006c64">maas</text>
+    <text class="info" x="564" y="226">Shared by both apps</text>
+  </g>
+  <path class="flow both" d="M342 248V346"/>
+  <path class="flow both" d="M564 248V346"/>
+  <rect x="255" y="282" width="174" height="31" rx="6" fill="#eeebff"/>
+  <rect x="474" y="282" width="180" height="31" rx="6" fill="#eeebff"/>
+  <text class="step" x="342" y="303">OIDC sign-in</text>
+  <text class="step" x="564" y="303">Token exchange</text>
+  <rect x="223" y="349" width="460" height="134" rx="12" fill="#5036ae"/>
+  <text class="name white" x="453" y="383">Node.js chatbot backends</text>
+  <text class="white" x="453" y="414" style="font-size:19px">chatbot-web  ·  chatbot-mobile</text>
+  <path d="M251 431H655" stroke="#927de9"/>
+  <text class="info white" x="453" y="461">API keys stay in the user’s server-side session</text>
+
+  <rect class="box" x="18" y="361" width="119" height="110" rx="12"/>
+  <circle cx="78" cy="389" r="10" fill="#465976"/>
+  <path d="M57 417q2-15 21-15t21 15" fill="#465976"/>
+  <text class="name" x="78" y="449">User</text>
+  <path class="flow both" d="M140 416H220"/>
+  <text class="step" x="180" y="401">Chat</text>
+
+  <rect x="884" y="24" width="258" height="482" rx="16" fill="#e1f4f3" stroke="#abd9d6"/>
+  <text class="section" x="901" y="56">SHARED MAAS PLATFORM</text>
+  <rect class="box" x="901" y="121" width="224" height="96" rx="12"/>
+  <text class="name" x="1013" y="160">MaaS API</text>
+  <text class="info" x="1013" y="188">Subscriptions and keys</text>
+  <rect class="box" x="901" y="265" width="224" height="94" rx="12"/>
+  <text class="name" x="1013" y="304">MaaS gateway</text>
+  <text class="info" x="1013" y="332">Access and token limits</text>
+  <rect class="box" x="901" y="419" width="224" height="64" rx="12"/>
+  <text class="name" x="1013" y="459">Existing model</text>
+  <path class="flow both" d="M1013 362V416"/>
+  <path class="flow both" d="M686 381H727V169H898"/>
+  <text class="step" x="813" y="151">Exchanged token</text>
+  <text class="info" x="813" y="196">Ephemeral key</text>
+  <path class="flow both" d="M686 445H862V311H898"/>
+  <text class="step" x="774" y="428">Chat + key</text>
+  <text class="info" x="774" y="473">Completion</text>
+
+  <path class="flow" d="M453 484V554" stroke-dasharray="6 5"/>
+  <text class="step" x="550" y="535">Usage by app</text>
+  <rect x="18" y="557" width="1124" height="88" rx="14" fill="#e6edf6"/>
+  <text class="section" x="42" y="605">MONITORING</text>
+  <text class="name" x="372" y="609">OpenTelemetry</text>
+  <path class="flow" d="M484 601H568"/>
+  <text class="name" x="672" y="609">Prometheus</text>
+  <path class="flow" d="M767 601H847"/>
+  <text class="name" x="980" y="609">Perses dashboard</text>
+</svg>

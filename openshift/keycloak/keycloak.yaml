@@ -1,0 +1,31 @@
+# Adapted from rh-aiservices-bu/rhoai-maas-guide (Apache-2.0). See README.md for changes.
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: "${DEPLOYMENT_NS}"
+spec:
+  instances: 1
+  db:
+    vendor: postgres
+    host: keycloak-pgsql
+    database: keycloak
+    usernameSecret:
+      name: keycloak-db-secret
+      key: username
+    passwordSecret:
+      name: keycloak-db-secret
+      key: password
+  http:
+    httpEnabled: true
+  hostname:
+    strict: true
+    strictBackchannel: false
+    hostname: "${KEYCLOAK_HOSTNAME}"
+  proxy:
+    headers: xforwarded
+  ingress:
+    enabled: true
+    className: openshift-default
+    annotations:
+      route.openshift.io/termination: edge

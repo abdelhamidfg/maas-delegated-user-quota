@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MaaS End User Quota</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+  <script type="module" src="/ui.js"></script>
+</head>
+<body>
+<header><div class="top"><a class="brand" href="/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>MaaS End User Quota</a>
+  <div class="account" id="account" hidden><span id="account-name"></span><form method="post" action="/auth/logout"><button class="quiet">Log out</button></form></div>
+  <span class="product" id="product">OpenShift AI</span>
+</div></header>
+<main>
+  <p id="notice" role="alert" hidden></p>
+  <section class="landing" id="landing" hidden>
+    <div class="intro"><p class="eyebrow"><span class="line"></span>OpenShift AI</p>
+      <h1>MaaS End User Quota</h1>
+      <p class="lead">Chat with the models available through your Models-as-a-Service subscriptions.</p>
+      <a class="primary" href="/auth/login">Sign in with Keycloak <span aria-hidden="true">↗</span></a>
+      <p class="hint">Use your realm username and password.</p>
+    </div>
+    <figure class="signal"><canvas aria-hidden="true"></canvas><figcaption><span class="signal-dot"></span> Models-as-a-Service</figcaption></figure>
+  </section>
+  <section id="workspace" hidden>
+    <p class="eyebrow"><span class="line"></span>OpenShift AI</p>
+    <h1 class="welcome">Welcome, <span id="username"></span></h1>
+    <div class="layout">
+      <aside class="panel"><h2>Model access</h2>
+        <label for="subscription">Subscription</label><select id="subscription"></select>
+        <div class="details" id="details" hidden><p id="description"></p><dl id="metadata"></dl></div>
+        <label for="model">Model</label><select id="model" disabled><option value="">Choose a subscription first</option></select>
+        <div class="details quota" id="quota" aria-live="polite" aria-atomic="true" hidden>
+          <dl><dt>Token quota</dt><dd id="quota-limit"></dd></dl>
+          <dl id="quota-balance" hidden><dt>Remaining after last request</dt><dd id="quota-remaining"></dd></dl>
+        </div>
+        <p class="hint" id="access-status" role="status"></p>
+      </aside>
+      <section class="chat panel" aria-label="Chat playground">
+        <div class="chat-head"><h2>Playground</h2><button class="quiet" id="new-chat" disabled>New chat</button></div>
+        <div class="transcript" id="transcript" role="log" aria-label="Conversation"></div>
+        <div class="empty" id="empty"><div class="mini-art"><canvas aria-hidden="true"></canvas></div><h3>Start a conversation</h3><p id="empty-hint">Choose a subscription and model to begin.</p></div>
+        <div class="composer"><p class="error" id="chat-status" role="status" hidden></p>
+          <form id="chat-form"><label class="sr" for="prompt">Message</label><textarea id="prompt" rows="2" maxlength="16000" placeholder="Message the model…" disabled></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send message" title="Send message" disabled>↑</button></form>
+          <p class="hint">Enter to send <span>·</span> Shift + Enter for a new line</p>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+<noscript>Enable JavaScript to use MaaS End User Quota.</noscript>
+</body></html>

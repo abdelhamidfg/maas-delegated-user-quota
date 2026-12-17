@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!app.js
+!config.js
+!maas.js
+!quota.js
+!server.js
+!telemetry.js
+!public/
+!public/**
+!Dockerfile

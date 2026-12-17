@@ -1,0 +1,49 @@
+{{- $realm := mustFromJson (.Files.Get "files/realm.json") -}}
+{{- $placeholders := dict -}}
+{{- with .Values.demoUserPasswordSecret -}}
+  {{- $_ := set $placeholders "DEMO_USER_PASSWORD" (dict "secret" (dict "name" . "key" "password")) -}}
+  {{- range $name := list "alice" "bob" -}}
+    {{- $user := dict
+        "username" $name "enabled" true
+        "firstName" (title $name) "lastName" "Demo"
+        "email" (printf "%s@example.com" $name) "emailVerified" true
+        "groups" (list "/standard-users")
+        "credentials" (list (dict "type" "password" "temporary" false "value" "${DEMO_USER_PASSWORD}")) -}}
+    {{- $_ := set $realm "users" (append $realm.users $user) -}}
+  {{- end -}}
+{{- end -}}
+{{- $keys := dict "chatbot-web" "CHATBOT_WEB_CLIENT_SECRET" "chatbot-mobile" "CHATBOT_MOBILE_CLIENT_SECRET" "maas" "MAAS_CLIENT_SECRET" -}}
+{{- range $client := $realm.clients -}}
+  {{- $id := $client.clientId -}}
+  {{- $urls := required (printf "Missing clients.%s" $id) (index $.Values.clients $id) -}}
+  {{- range $field := list "rootUrl" "baseUrl" "adminUrl" "redirectUris" "webOrigins" -}}
+    {{- if hasKey $urls $field -}}
+      {{- $_ := set $client $field (index $urls $field) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $field, $value := $urls.attributes -}}
+    {{- $_ := set $client.attributes $field $value -}}
+  {{- end -}}
+  {{- with index $keys $id -}}
+    {{- $source := required (printf "Missing clientSecrets.%s" $id) (index $.Values.clientSecrets $id) -}}
+    {{- $_ := set $placeholders . (dict "secret" (dict "name" (required "Missing Secret name" $source.name) "key" (required "Missing Secret key" $source.key))) -}}
+    {{- $_ := set $client "secret" (printf "${%s}" .) -}}
+  {{- end -}}
+{{- end -}}
+{{- $_ := set $realm "webAuthnPolicyExtraOrigins" .Values.realmUris.webAuthnPolicyExtraOrigins -}}
+{{- $_ := set $realm "webAuthnPolicyPasswordlessExtraOrigins" .Values.realmUris.webAuthnPolicyPasswordlessExtraOrigins -}}
+{{- $_ := set $realm.attributes "shortVerificationUri" .Values.realmUris.shortVerificationUri -}}
+apiVersion: k8s.keycloak.org/v2beta1
+kind: KeycloakRealmImport
+metadata:
+  name: {{ .Release.Name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+spec:
+  keycloakCRName: {{ required "Set keycloakCRName" .Values.keycloakCRName | quote }}
+  placeholders:
+    {{- toYaml $placeholders | nindent 4 }}
+  realm:
+    {{- toYaml $realm | nindent 4 }}

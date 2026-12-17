@@ -1,0 +1,92 @@
+# Install this chart in the namespace of the target Keycloak CR.
+keycloakCRName: keycloak
+
+# The demo installer supplies a Secret with key "password" for alice and bob.
+# Leave empty to import only the service accounts in the original export.
+demoUserPasswordSecret: ""
+
+# Existing Secret references in the Keycloak namespace. Never put credentials here.
+clientSecrets:
+  chatbot-web:
+    name: ai-apps-client-secrets
+    key: CHATBOT_WEB_CLIENT_SECRET
+  chatbot-mobile:
+    name: ai-apps-client-secrets
+    key: CHATBOT_MOBILE_CLIENT_SECRET
+  maas:
+    name: ai-apps-client-secrets
+    key: MAAS_CLIENT_SECRET
+
+# Values below mirror the export. Keycloak stores post.logout.redirect.uris as a string.
+# Override only the clients and fields you need in a separate values file.
+clients:
+  chatbot-web:
+    rootUrl: ""
+    baseUrl: ""
+    adminUrl: ""
+    redirectUris:
+      - "https://chatbot-web-models-as-a-service.apps.cluster.ocp-hamid.com/auth/callback"
+    webOrigins:
+      - "/*"
+    attributes:
+      post.logout.redirect.uris: "https://chatbot-web-models-as-a-service.apps.cluster.ocp-hamid.com/"
+  chatbot-mobile:
+    rootUrl: ""
+    baseUrl: ""
+    adminUrl: ""
+    redirectUris:
+      - "https://chatbot-mobile-models-as-a-service.apps.cluster.ocp-hamid.com/auth/callback"
+    webOrigins:
+      - "/*"
+    attributes:
+      post.logout.redirect.uris: "https://chatbot-mobile-models-as-a-service.apps.cluster.ocp-hamid.com/"
+  maas:
+    rootUrl: ""
+    baseUrl: ""
+    adminUrl: ""
+    redirectUris:
+      - "https://maas.apps.cluster.ocp-hamid.com/*"
+    webOrigins:
+      - "https://maas.apps.cluster.ocp-hamid.com"
+    attributes:
+      post.logout.redirect.uris: "+"
+  # Keep Keycloak variables literal for the built-in clients.
+  account:
+    rootUrl: "${authBaseUrl}"
+    baseUrl: "/realms/ai-apps/account/"
+    redirectUris:
+      - "/realms/ai-apps/account/*"
+    webOrigins: []
+    attributes:
+      post.logout.redirect.uris: "+"
+  account-console:
+    rootUrl: "${authBaseUrl}"
+    baseUrl: "/realms/ai-apps/account/"
+    redirectUris:
+      - "/realms/ai-apps/account/*"
+    webOrigins: []
+    attributes:
+      post.logout.redirect.uris: "+"
+  admin-cli:
+    redirectUris: []
+    webOrigins: []
+  broker:
+    redirectUris: []
+    webOrigins: []
+  realm-management:
+    redirectUris: []
+    webOrigins: []
+  security-admin-console:
+    rootUrl: "${authAdminUrl}"
+    baseUrl: "/admin/ai-apps/console/"
+    redirectUris:
+      - "/admin/ai-apps/console/*"
+    webOrigins:
+      - "+"
+    attributes:
+      post.logout.redirect.uris: "+"
+
+realmUris:
+  webAuthnPolicyExtraOrigins: []
+  webAuthnPolicyPasswordlessExtraOrigins: []
+  shortVerificationUri: ""

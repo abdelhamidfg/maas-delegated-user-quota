@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How MaaS counts tokens · OpenShift AI</title>
+<style>
+:root{--ink:#14213b;--dim:#53647e;--blue:#234de6;--line:#d8dfeb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--mint:#56e5c2;--warn:#ffb581;--paper:#f5f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button{border:0;background:none;font-weight:600;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;padding:10px 14px;transition:background .16s}
+button:hover{background:#e7edfa}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #fd9735;outline-offset:3px}
+a{color:var(--blue);text-underline-offset:3px}
+button svg,.icon,header svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex:none}
+[hidden]{display:none!important}
+main,header{width:min(1190px,94%);margin:auto}
+header,.row,.cluster,.modes,nav,.chapter,.metric,.foot{display:flex;align-items:center}
+.row,header,.foot{justify-content:space-between;gap:14px}
+.cluster{gap:10px}
+header{height:71px;border-bottom:1px solid var(--line);font-size:14px}
+header .brand{font-weight:750;letter-spacing:-.025em;font-size:16px}
+header .brand svg{height:29px;width:29px;color:var(--blue)}
+header .division{color:#9aa6bc}
+header a,.foot a{text-decoration:none;font-weight:600;color:var(--dim)}
+header a:hover,.foot a:hover{text-decoration:underline}
+header small{font-size:14px;color:var(--dim)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(33px,3.6vw,52px);line-height:1.08;letter-spacing:-.05em;font-weight:740}
+.intro{margin:30px 0 24px;align-items:center;flex-wrap:wrap}
+.intro p{color:var(--dim);margin-top:9px;font-size:16px}
+.modes{background:#e6ebf5;border-radius:13px;padding:4px;gap:2px}
+.modes button{color:var(--dim);white-space:nowrap}
+.modes [aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #15264e19}
+.player{background:white;border:1px solid #d4ddeb;border-radius:22px;box-shadow:0 12px 40px #203c7410;overflow:hidden}
+.stage{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(350px,1fr)}
+.left{display:flex;flex-direction:column;min-width:0}
+.scene{background:radial-gradient(circle,#b6c7e085 1px,transparent 1.1px) 0 0 / 18px 18px,linear-gradient(135deg,#f8fbff,#e9f0ff);position:relative;padding:19px 25px 11px;flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:272px;border-bottom:1px solid var(--line)}
+.kicker,.badge,.mono,code,.clock,.chapter,.eyebrow{font:600 12px/1.4 var(--mono)}
+.eyebrow,.kicker{letter-spacing:.095em;text-transform:uppercase}
+.eyebrow{font-size:11px;color:var(--blue)}
+.clock{color:var(--dim);display:flex;align-items:center;gap:6px}
+.clock svg{width:15px;height:15px}
+#diagram{width:100%;display:block;overflow:visible;max-height:230px;min-height:140px}
+#diagram text{font-family:system-ui,sans-serif;fill:var(--ink);text-anchor:middle;font-weight:680;font-size:17px}
+#diagram .sub{fill:#506483;font-size:14px;font-weight:500}
+.path{stroke:#8ea3c6;stroke-width:2.5;stroke-dasharray:5 6;fill:none}
+.glow{opacity:0;transition:opacity .3s}
+.active .glow{opacity:.98}
+#diagram .shadow{fill:#192e6814}
+#status{min-height:33px;align-self:center;font-size:13px;font-weight:650;background:#fff;border:1px solid #c4d6fc;border-radius:18px;padding:6px 15px;color:#2246c7;text-align:center}
+#status[data-tone=bad]{color:#9c3909;border-color:#ffc4a6;background:#fff4e7}
+#status[data-tone=good]{color:#006955;background:#f0fff9;border-color:#91daca}
+.caption{padding:23px 29px 20px;min-height:176px}
+.chapter{color:var(--blue);gap:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.chapter span+span{border-left:1px solid #bbc6db;padding-left:10px}
+h2{font-size:clamp(22px,2vw,29px);line-height:1.2;letter-spacing:-.035em;margin:7px 0}
+.caption p,.details p{color:#435471;line-height:1.55;font-size:15px}
+.caption a{font:600 12px var(--mono);text-decoration:none;white-space:nowrap}
+.console{background:radial-gradient(ellipse at 90% 0,#20395b,transparent 60%),#101e36;color:#fff;padding:25px 27px;display:flex;flex-direction:column;gap:17px;min-width:0}
+.console .kicker{color:#afc5e9;font-size:11px}
+.console .light{height:8px;width:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px #56e5c220}
+.console .badge{background:#ffffff10;color:#c7daf5;font-size:11px;padding:4px 8px;border-radius:6px;border:1px solid #ffffff22}
+.key{border:1px solid #ffffff24;border-radius:12px;padding:12px 15px;background:#08142d50;display:grid;gap:8px;margin:0}
+.key div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.key dt{color:#aec1df}
+.key dd{font:550 13px/1.5 var(--mono);margin:0;text-align:right;overflow-wrap:anywhere}
+.metric{gap:10px;align-items:baseline;font-weight:500;color:#c1d0e7;font-size:14px;margin-top:3px}
+.metric strong{font-size:46px;letter-spacing:-.05em;line-height:1.1;font-weight:680;color:var(--mint);font-variant-numeric:tabular-nums}
+.metric strong.over{color:var(--warn)}
+.gauge{height:13px;overflow:hidden;background:#384962;border-radius:4px;position:relative;margin:8px 0}
+.gauge:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(5% - 2px),#14253d calc(5% - 2px),#14253d 5%)}
+.fill{height:100%;background:var(--mint);width:0}
+.stat{font:500 12px/1.6 var(--mono);color:#c3d2eb}
+.charge{border-top:1px solid #ffffff29;padding-top:15px;margin-top:auto}
+.chips{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;color:#aabdda}
+.chips div{display:grid;gap:2px}
+.chips strong{font-size:24px;line-height:1.25;font-variant-numeric:tabular-nums;color:white}
+.chips div:last-child strong{color:#94b5ff}
+.chips small{font-size:12px}
+#account{font-size:13px;color:#c2d2ed;margin-top:8px;min-height:20px}
+nav{padding:16px 24px;border-top:1px solid var(--line);gap:12px}
+.primary{background:var(--blue);color:white}
+.primary:hover{background:#163bc0}
+#toggle{min-width:108px}
+.square{width:39px;height:40px;padding:0}
+#steps{display:flex;flex:1;align-items:center;gap:5px}
+#steps button{height:36px;flex:1;padding:0;position:relative}
+#steps button:before,#steps button:after{position:absolute;content:"";height:6px;left:0;border-radius:4px}
+#steps button:before{background:#dbe3f3;width:100%}
+#steps button:after{width:var(--fraction,0%);background:var(--blue)}
+#steps button:hover:before{background:#aebfe9}
+#steps button[aria-current=step]:before{background:#bdccfa}
+#position{color:var(--dim);white-space:nowrap}
+select,input{background:white;border:1px solid #cdd7e7;border-radius:8px;min-height:40px;padding:6px 9px;font-size:14px;font-weight:550;min-width:0}
+#speed{font-size:13px}
+.guide{display:grid;grid-template-columns:repeat(3,1fr);margin:25px 0;gap:19px}
+.guide article{padding:3px 15px 4px 0}
+.guide .num{color:var(--blue);font:600 12px var(--mono)}
+h3{font-size:17px;letter-spacing:-.025em;margin:5px 0}
+.guide p,.source p,.foot{font-size:14px;color:var(--dim)}
+.guide a{text-decoration:none}
+details,.source{border-top:1px solid var(--line)}
+summary{padding:17px 0;font-weight:650}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-bottom:22px}
+pre{margin:0;border-radius:12px;padding:18px;background:#12243f;color:#d9e8ff;font:13px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+code{overflow-wrap:anywhere;font-size:.9em}
+.details p+p{margin-top:10px}
+.source{padding-top:16px}
+.source ol{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 30px;padding-left:24px;font-size:14px}
+.source li::marker{font:12px var(--mono);color:var(--dim)}
+.source li:target{background:#fff0c2}
+.source a{font-weight:600}
+.foot{padding:16px 0 35px;border-top:1px solid var(--line);flex-wrap:wrap}
+#lab{padding:20px 24px;background:white;border-bottom:1px solid var(--line)}
+.fields{display:grid;grid-template-columns:1.45fr 1fr 1fr 1.3fr .85fr .85fr;gap:12px}
+label{color:var(--dim);font-weight:650;font-size:12px;display:grid;gap:5px}
+label select,label input{color:var(--ink);width:100%}
+#lab .row{margin-top:15px;flex-wrap:wrap}
+#lab .cluster{flex-wrap:wrap;gap:7px}
+.secondary{border:1px solid var(--line)}
+#ledger{padding:17px 24px;border-top:1px solid var(--line);overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:left;white-space:nowrap}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-weight:550;color:var(--dim)}
+tr.selected{background:#eff4ff;color:#133ec7}
+#ledger p{margin:6px 0;font-size:13px;color:var(--dim)}
+@media(max-width:960px){
+.stage{grid-template-columns:minmax(0,1.4fr) minmax(315px,1fr)}
+.console{padding:20px}
+.scene{padding:18px 15px 12px;min-height:225px}
+.caption{padding:19px}
+.fields{grid-template-columns:repeat(3,1fr)}
+#diagram text{font-size:19px}#diagram .sub{font-size:16px}
+}
+@media(max-width:760px){
+header{height:57px}header small,header .division{display:none}
+main,header{width:94%}
+.intro{margin:22px 0 15px}
+.intro p{font-size:14px}
+.modes{width:100%}.modes button{flex:1;font-size:13px;padding:9px 3px}
+.stage,.guide,.details,.source ol{grid-template-columns:1fr}
+.player{display:flex;flex-direction:column}
+.scene{min-height:210px;padding:15px 11px 11px}
+.caption{min-height:0;padding:15px}
+.caption p{font-size:14px}
+.console{gap:12px;padding:18px}
+.key{gap:5px}
+.metric strong{font-size:38px}
+nav{order:-1;flex-wrap:wrap;gap:3px;justify-content:space-between;padding:8px 10px;border:0;border-bottom:1px solid var(--line)}
+#steps{order:5;flex-basis:100%}#steps button{height:18px}
+#toggle{min-width:85px;font-size:13px;padding:9px}
+.guide{gap:13px;margin:18px 0}
+.fields{grid-template-columns:repeat(2,1fr)}
+#lab{padding:13px}
+#lab button{padding:8px 9px;font-size:13px}
+#diagram{min-height:110px}#diagram text{font-size:21px}#diagram .sub{font-size:18px}
+.eyebrow,.clock,.chapter{font-size:10px}
+#status{font-size:12px;min-height:28px;padding:5px 10px}
+#ledger{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="layers" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="labIcon" viewBox="0 0 24 24"><path d="M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></symbol>
+<symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+</svg>
+<header><div class="cluster"><div class="brand cluster"><svg><use href="#layers"/></svg>OpenShift AI</div><span class="division">/</span><small>Models as a Service</small></div>
+<a href="#sources" class="cluster"><svg><use href="#book"/></svg>Documentation</a></header>
+<main>
+<div class="intro row">
+<div><h1>How MaaS counts tokens</h1><p>Follow a chat request and see whose quota changes.</p></div>
+<div class="modes" role="group" aria-label="Learning mode">
+<button id="walk" aria-pressed="true"><svg><use href="#play"/></svg>Walkthrough</button>
+<button id="try" aria-pressed="false"><svg><use href="#labIcon"/></svg>Try it yourself</button>
+</div></div>
+<div class="player">
+<form id="lab" hidden>
+<div class="fields">
+<label>Subscription setup<select id="plan"><option value="shared">Shared · sub-test</option><option value="separate">One per app</option></select></label>
+<label>User<select id="who"><option>Alice</option><option>Bob</option></select></label>
+<label>Application<select id="app"><option value="web">Web</option><option value="mobile">Mobile</option></select></label>
+<label>Model<select id="model"><option value="qwen">Qwen 2.5</option><option value="tiny">TinyLlama</option></select></label>
+<label>Input tokens<input id="input" type="number" min="1" max="20000" value="60" required></label>
+<label>Output tokens<input id="output" type="number" min="0" max="20000" value="100" required></label>
+</div>
+<div class="row"><div class="cluster"><button class="primary" id="send">Simulate chat<svg><use href="#arrow"/></svg></button>
+<button type="button" class="secondary" id="skip">+4 min</button><button type="button" class="secondary" id="day">+24 h</button></div>
+<button type="button" id="clear"><svg><use href="#reset"/></svg>Reset simulation</button></div>
+</form>
+<div class="stage">
+<section class="left">
+<div class="scene">
+<div class="row"><span class="eyebrow" id="context">Shared subscription</span><span class="clock"><svg class="icon"><use href="#time"/></svg><span id="clock"></span></span></div>
+<svg id="diagram" role="img" aria-label="A chatbot sends a request to the gateway. The model response returns through the gateway, which records usage with Limitador." viewBox="0 0 660 208">
+<defs>
+<linearGradient id="blue" x2="1" y2="1"><stop stop-color="#749dff"/><stop offset="1" stop-color="#2944e7"/></linearGradient>
+<linearGradient id="teal" x2=".6" y2="1"><stop stop-color="#66f2d7"/><stop offset="1" stop-color="#08bfa6"/></linearGradient>
+<linearGradient id="purple" x2="1" y2="1"><stop stop-color="#bdadff"/><stop offset="1" stop-color="#7d55e9"/></linearGradient>
+<pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="#fff" opacity=".55"/></pattern>
+<g id="slab" stroke="#372e99" stroke-width="2.3" stroke-linejoin="round">
+<path d="M-55 0v14L0 43l55-29V0" fill="#7050d9"/>
+<path d="M0 29v14l55-29V0Z" fill="#5332b8"/>
+<path d="M0-28 55 0 0 29-55 0Z" fill="url(#purple)"/>
+</g>
+</defs>
+<path class="path" d="M145 70H269M391 70H515M145 103H269M391 103H515"/>
+<path stroke="#89a0c5" stroke-width="2.5" stroke-linecap="round" fill="none" d="M256 64l8 6-8 6M500 64l8 6-8 6M161 97l-8 6 8 6M405 97l-8 6 8 6"/>
+<g id="client" transform="translate(86 82)">
+<circle r="74" fill="#dce7ff" class="glow"/>
+<ellipse class="shadow" cy="54" rx="65" ry="10"/>
+<g id="webArt" stroke="#1e388d" stroke-width="2.5" stroke-linejoin="round">
+<rect x="-54" y="-41" width="108" height="79" rx="7" fill="url(#blue)"/>
+<rect x="-46" y="-32" width="92" height="61" rx="2" fill="#f7faff"/>
+<path d="M-54 38h108l12 9v5q0 3-6 3H-60q-6 0-6-3v-5Z" fill="#aec7ff"/>
+<path d="M-66 47H66M-12 42h24"/>
+<path d="M-30-18h37M-30-8h54M-30 2h21" stroke="#88a9ff" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g id="mobileArt" stroke="#1e388d" stroke-width="3" style="display:none">
+<rect x="-33" y="-54" width="66" height="111" rx="10" fill="url(#blue)"/>
+<rect x="-27" y="-44" width="54" height="89" rx="4" fill="white"/>
+<path d="M-10-48h20M-8 51H8" stroke-linecap="round"/>
+<path d="M-18-18h27M-18-8h33M-18 2h18" stroke="#88a9ff" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g transform="translate(32 -40)"><path d="M-23-21h46q8 0 8 8v23q0 7-8 7H3l-13 11V17h-13q-8 0-8-7v-23q0-8 8-8Z" fill="url(#blue)" stroke="#213bb1" stroke-width="2.5"/>
+<path d="M-14-2h.1M0-2h.1M14-2h.1" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g>
+<text y="91" id="appName">chatbot-web</text><text class="sub" y="113" id="userName">Alice</text></g>
+<g id="gateway" transform="translate(330 82)">
+<circle r="74" class="glow" fill="#ccf5ed"/>
+<ellipse class="shadow" cy="54" rx="64" ry="11"/>
+<g stroke="#0a5b67" stroke-width="2.4" stroke-linejoin="round">
+<path d="M-49 42V-31L-34-46H47L59-35V39L45 52H24V-12H-16V43L-28 52Z" fill="#009a94"/>
+<path d="M-49-31 -34-46H47L32-31Z" fill="#a2f8e5"/>
+<path d="M-49 52V-31H41v83H19V-9h-46v61Z" fill="url(#teal)"/>
+<path d="M41-31 55-42V39L41 52Z" fill="#079d95"/>
+<path d="M-27 52V-9L-13-20v60Z" fill="#0d9791"/>
+<rect x="-31" y="-41" width="55" height="44" rx="9" fill="#f6ffff"/>
+<path d="M-20-13a16.5 16.5 0 0 1 33 0" fill="none" stroke-width="4" stroke-linecap="round"/>
+<path id="needle" d="M-4-13V-26" stroke="#244af2" stroke-width="4" stroke-linecap="round"/>
+<circle cx="-4" cy="-13" r="3" fill="#244af2" stroke="none"/>
+<path d="M-43 26h10m-10 8h10m52-8h22m-22 8h22"/>
+</g>
+<text y="91">MaaS gateway</text><text y="113" class="sub">Limitador check</text></g>
+<g id="llm" transform="translate(574 82)">
+<circle r="74" fill="#e7dfff" class="glow"/>
+<ellipse class="shadow" cy="54" rx="66" ry="12"/>
+<use href="#slab" y="15"/><use href="#slab" y="-9"/><use href="#slab" y="-33"/>
+<path d="M0-61 55-33 0-4-55-33Z" fill="url(#dots)"/>
+<path d="M0-54Q3-36 28-32Q4-29 0-12Q-3-29-28-32Q-4-36 0-54Z" fill="white"/>
+<g fill="#c4ffed"><circle cx="-42" cy="30" r="2.6"/><circle cx="-33" cy="35" r="2.6"/><circle cx="-42" cy="6" r="2.6"/><circle cx="-33" cy="11" r="2.6"/></g>
+<text y="91" id="llmName">Qwen 2.5</text><text y="113" class="sub">Model server</text></g>
+<g id="packet"><circle r="15" fill="currentColor" opacity=".16"/><circle r="8" stroke="#fff" stroke-width="2.4" fill="currentColor"/></g>
+</svg>
+<div id="status"></div>
+</div>
+<div class="caption">
+<div class="chapter"><span id="index"></span><span id="topic"></span></div>
+<h2 id="heading"></h2><p id="caption"></p>
+</div>
+</section>
+<aside class="console">
+<div class="row"><div class="cluster"><span class="light"></span><span class="kicker">Limitador counters</span></div><span class="badge">Simulation</span></div>
+<dl class="key">
+<div><dt>Subscription</dt><dd id="subscription"></dd></div>
+<div><dt>User</dt><dd id="username"></dd></div>
+<div><dt>Model</dt><dd id="modelName"></dd></div></dl>
+<div>
+<div class="kicker">Tokens available</div>
+<div class="metric"><strong id="left"></strong><span id="limiter"></span></div>
+<div class="gauge"><div class="fill" id="bar"></div></div>
+<div class="row stat"><span id="used"></span><span>4 min</span></div>
+<div id="long">
+<div class="gauge"><div class="fill" id="longbar"></div></div>
+<div class="row stat"><span id="longused"></span><span>24 h</span></div></div>
+</div>
+<div class="charge"><div class="kicker" id="bill"></div>
+<div class="chips"><div><strong id="in"></strong><small>Input</small></div>+<div><strong id="out"></strong><small>Output</small></div>=<div><strong id="sum"></strong><small>Total tokens</small></div></div>
+<p id="account"></p></div>
+</aside>
+</div>
+<nav id="controls" aria-label="Animation controls">
+<button class="primary" id="toggle"></button>
+<button id="prev" class="square" aria-label="Previous step" title="Previous step"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
+<div id="steps" role="group" aria-label="Jump to a step"></div>
+<span id="position" class="mono"></span>
+<button id="next" class="square" aria-label="Next step" title="Next step"><svg><use href="#arrow"/></svg></button>
+<button id="replay" class="square" aria-label="Restart walkthrough" title="Restart walkthrough"><svg><use href="#reset"/></svg></button>
+<select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</nav>
+<section id="ledger" hidden><h3>Counter history</h3><p>Changing apps keeps the same counter when both use sub-test. The highlighted row matches the controls above.</p>
+<table><thead><tr><th>Subscription</th><th>User</th><th>Model</th><th>Used in 4 min</th><th>Used in 24 h</th><th>Available</th></tr></thead><tbody id="history"></tbody></table></section>
+</div>
+<section class="guide" aria-label="Three rules to remember">
+<article><span class="num">01 / IDENTITY</span><h3>Groups grant access</h3><p>Members of <code>standard-users</code> can qualify through the same group. Alice and Bob still have individual counters. <a href="#ref1">[1]</a></p></article>
+<article><span class="num">02 / SCOPE</span><h3>What makes a counter unique?</h3><p>Subscription × model × user × window. In this policy, the app name, session and ephemeral API key ID are absent from the counter key. <a href="#ref2">[2]</a></p></article>
+<article><span class="num">03 / USAGE</span><h3>Each reply adds tokens</h3><p>The model reports input and generated output in <code>usage.total_tokens</code>. Sending earlier turns again counts them as input again. <a href="#ref3">[3]</a></p></article>
+</section>
+<details class="details-wrap">
+<summary>How the subscription becomes a gateway rule</summary>
+<div class="details">
+<div><p>The cluster’s <code>sub-test</code> subscription grants 500 tokens per four minutes for each of two models, Qwen and TinyLlama. The snippet shows the Qwen entry. A matching <code>MaaSAuthPolicy</code> also grants access to the model. Group membership avoids listing usernames. <a href="#ref4">[4]</a></p>
+<p>Keycloak signs in the user. The chatbot exchanges the token and requests an ephemeral key bound to a subscription. On inference, the gateway resolves the user and selected subscription. Renewing the key for the same identity leaves the quota in place. <a href="#ref5">[5]</a></p>
+<p>The MaaS controller generates a <code>TokenRateLimitPolicy</code> for the model route. In the observed policy, the selected subscription key includes the model namespace and name. The second expression identifies the user. <a href="#ref2">[2]</a></p></div>
+<pre># MaaSSubscription · shortened to one model
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  namespace: models-as-a-service
+  name: sub-test
+spec:
+  owner:
+    groups:
+      - name: standard-users
+      - name: rhods-admins
+  modelRefs:
+    - namespace: llm
+      name: qwen25-7b-instruct
+      tokenRateLimits:
+        - limit: 500
+          window: 4m</pre>
+<pre># Generated policy · counter expressions
+counters:
+  - expression: auth.identity.selected_subscription_key
+  - expression: auth.identity.userid
+
+# Example values for one inference
+models-as-a-service/sub-test@llm/qwen25-7b-instruct
+alice</pre>
+<div><h3>Why a separate subscription helps</h3><p>With the proposed setup, each backend allows only its assigned subscription when it mints keys. The same user gets separate allowances on web and mobile. Different Keycloak client IDs alone do not enforce that mapping.</p><p>Ten users with 500 tokens each can collectively use about 5,000 tokens per model in a common four-minute interval. A shared 500-token application budget would require a separate aggregate rule or budget service.</p></div>
+</div>
+</details>
+<details>
+<summary>How to read the numbers and time windows</summary>
+<div class="details"><div><h3>One request, two windows</h3>
+<p>The simulator uses <code>max(0, limit − used)</code> for each remaining allowance. The smallest remaining allowance is shown. Each successful inference adds the same total to every matching window. <a href="#ref6">[6]</a></p>
+<p>For example, 120 used out of 500 leaves 380. If the same user has used 4,940 out of 5,000 in a longer window, only 60 remain. A short-window reset alone cannot restore the long-window balance.</p></div>
+<div><h3>Simulation assumptions</h3><p>The shared plan mirrors the cluster configuration. The proposed plans add 10,000 tokens per 24 hours on web and 5,000 on mobile, per user and model. Each simulated window expires independently from its first charge. A 24-hour rule does not imply a midnight reset.</p>
+<p>In this check-then-report example, an admitted reply can cross a limit. The simulator blocks subsequent requests at zero availability. Reservation modes, concurrency and exact boundary behavior can vary. Prometheus and Perses report observed usage. The gateway makes admission decisions. <a href="#ref7">[7]</a></p></div></div>
+</details>
+<section id="sources" class="source">
+<h3>Documentation</h3>
+<p>These references explain the policy and accounting flow. The example requests and balances are simulated.</p>
+<ol>
+<li id="ref1"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/advanced-administration/subscription-cardinality/">MaaS · Subscription cardinality and groups ↗</a></li>
+<li id="ref2"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/architecture-internals/reconciliation-flow/">MaaS · Policy generation and subscription keys ↗</a></li>
+<li id="ref3"><a href="https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.3/pdf/deploying_red_hat_connectivity_link/Red_Hat_Connectivity_Link-1.3-Deploying_Red_Hat_Connectivity_Link-en-US.pdf#page=20">Red Hat · How token rate limiting works, §1.3.1 (PDF) ↗</a></li>
+<li id="ref4"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/reference/crds/maas-subscription/">MaaS · Subscription fields and token limits ↗</a></li>
+<li id="ref5"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/advanced-administration/external-oidc/">MaaS · External OIDC and API keys ↗</a></li>
+<li id="ref6"><a href="https://github.com/Kuadrant/limitador/blob/main/doc/how-it-works.md">Limitador · How matching limits interact ↗</a></li>
+<li id="ref7"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/observability/metrics-and-dashboards/">MaaS · Metrics and dashboards ↗</a></li>
+<li id="ref8"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/configuration-and-management/quota-and-access-configuration/">MaaS · Quota and access configuration ↗</a></li>
+</ol></section>
+<footer class="foot"><span>Offline simulation · No inference calls or live cluster data</span><a href="#">Back to top ↑</a></footer>
+<div id="announce" role="status" style="position:absolute;height:1px;width:1px;clip-path:inset(50%);overflow:hidden"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const format=n=>n.toLocaleString('en-US');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const modelNames={qwen:'qwen25-7b-instruct',tiny:'tinyllama'};
+const headings={qwen:'Qwen 2.5',tiny:'TinyLlama'};
+const cap=500, minute=60, day=86400;
+const tour=[
+ {topic:'Token usage',title:'Alice sends a question',text:'The gateway checks Alice’s Qwen balance. The reply reports 60 input tokens and 100 output tokens. Limitador records 160, leaving 340 for this window.',ref:3,input:60,output:100},
+ {topic:'Same subscription',title:'Switching apps keeps the balance',text:'Alice moves to mobile. Both apps use sub-test, so the new key still points to Alice’s Qwen counter. Another 260 tokens bring usage to 420 of 500.',ref:2,app:'mobile',input:90,output:170,short:160,at:35},
+ {topic:'Different user',title:'Bob has his own 500 tokens',text:'Bob belongs to the same group as Alice. His user ID selects a different counter. He uses 110 tokens, while Alice still has 80 available for Qwen.',ref:1,who:'Bob',input:40,output:70,at:55},
+ {topic:'Different model',title:'TinyLlama has a separate allowance',text:'Alice keeps sub-test and changes models. The model is part of the selected subscription key. This 90-token request leaves her Qwen balance untouched.',ref:2,model:'tiny',input:30,output:60,at:75},
+ {topic:'After the response',title:'A reply can cross the limit',text:'Back on Qwen, Alice has 80 left. The gateway admits the request before the final cost is known. A 110-token reply including its prompt brings usage to 530, or 30 over the limit.',ref:3,input:50,output:60,short:420,at:100},
+ {topic:'HTTP 429',title:'The next request stops at the gateway',text:'The same Qwen counter is already over its limit. The gateway returns HTTP 429 before calling the model. There is no new inference charge. Bob and TinyLlama are unaffected.',ref:6,app:'mobile',short:530,at:115},
+ {topic:'Window expiry',title:'The four-minute window expires',text:'Four minutes after the first charge in this example, the old window expires. Alice can use Qwen again. The next 100 tokens start a new window with 400 left.',ref:4,at:245,input:40,output:60},
+ {topic:'Separate subscriptions',title:'Give each app its own subscription',text:'Now the web backend uses sub-chatbot-web. This proposed policy counts 180 tokens against both limits for Alice on Qwen. She has 320 left in four minutes and 9,820 in 24 hours.',ref:4,plan:'separate',input:80,output:100,at:265},
+ {topic:'Independent counters',title:'Mobile gets a fresh allowance',text:'Alice uses the same model through sub-chatbot-mobile. Its 120 tokens leave 380 in the short window. The web allowance stays at 320. Each other user still has their own counters.',ref:2,plan:'separate',app:'mobile',input:45,output:75,at:285},
+ {topic:'Two limits',title:'The smaller balance wins',text:'Later, Alice has used 4,940 of 5,000 mobile tokens in 24 hours, including 120 in the latest short window. She has min(380, 60) = 60 left. This 90-token response takes her over the longer limit.',ref:6,plan:'separate',app:'mobile',input:30,output:60,short:120,long:4940,at:18000},
+ {topic:'Application budget',title:'The long window still blocks Alice',text:'The short window has expired, but Alice is still over 5,000 tokens for mobile Qwen. Bob can continue. A single shared budget across all users would need an additional enforcement rule.',ref:1,plan:'separate',app:'mobile',long:5030,at:18250}
+];
+function sample(data){
+ const s={who:'Alice',app:'web',model:'qwen',plan:'shared',input:0,output:0,at:0,short:0,long:0,...data};
+ s.sub=s.plan==='shared'?'sub-test':'sub-chatbot-'+s.app;
+ s.limit=s.plan==='shared'?Infinity:s.app==='web'?10000:5000;
+ s.key=[s.sub,s.who,s.model].join('/');
+ s.remaining=Math.max(0,Math.min(cap-s.short,s.limit-s.long));
+ s.denied=!s.idle && s.remaining===0;
+ s.cost=s.denied||s.idle?0:s.input+s.output;
+ return s;
+}
+function timeText(t){
+ const clock=[Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60].map(i=>String(i).padStart(2,'0')).join(':');
+ return (t>=day?'Day '+(Math.floor(t/day)+1)+' · ':'')+'+'+clock;
+}
+const steps=tour.map((s,i)=>{
+ const button=document.createElement('button');
+ button.title=(i+1)+' · '+s.title;
+ button.setAttribute('aria-label',button.title);
+ button.onclick=()=>jump(i);
+ $('steps').append(button);return button;
+});
+let lab=false,playing=!reduced,step=0,progress=0,current,previous=performance.now(),running=false,elapsed=0;
+const memory=new Map();
+let prevPhase='',lastCount=-1;
+const duration=10500;
+function text(id,value){if($(id).textContent!==String(value))$(id).textContent=value}
+function show(s){
+ current=s;prevPhase='';lastCount=-1;
+ text('context',s.plan==='shared'?'Shared · cluster example':'Separate · proposed example');
+ text('clock',timeText(s.at));
+ text('appName','chatbot-'+s.app);text('userName',s.who);
+ $('webArt').style.display=s.app==='web'?'':'none';
+ $('mobileArt').style.display=s.app==='mobile'?'':'none';
+ text('llmName',headings[s.model]);text('username',s.who);text('subscription',s.sub);text('modelName',modelNames[s.model]);
+ text('index',lab?'Sandbox':'Step '+(step+1)+' / '+tour.length);text('topic',s.topic);
+ text('heading',s.title);text('caption',s.text+' ');
+ if(s.ref){
+  const a=document.createElement('a');a.href='#ref'+s.ref;a.textContent='['+s.ref+']';a.setAttribute('aria-label','Documentation source '+s.ref);$('caption').append(a);
+ }
+ text('announce',s.title+'. '+s.text);
+ $('long').hidden=!isFinite(s.limit);
+ if(!lab){
+  steps.forEach((b,i)=>{b.setAttribute('aria-current',i===step?'step':'false');b.style.setProperty('--fraction',i<step?'100%':'0%')});
+  text('position',(step+1)+' / '+tour.length);
+  $('prev').disabled=step===0;$('next').disabled=step===tour.length-1;
+ }
+ paint();
+}
+function meter(id,n,max){
+ $(id).style.width=Math.min(n/max,1)*100+'%';
+ $(id).style.background=n>=max?'var(--warn)':'var(--mint)';
+}
+function paint(){
+ const s=current,p=progress;
+ if(!lab)steps[step].style.setProperty('--fraction',p*100+'%');
+ const phase=s.idle?'ready':p<.15?'start':p<.29?'request':p<.39?'check':s.denied?'denied':p<.51?'forward':p<.59?'model':p<.72?'response':p<.86?'charge':'done';
+ const path={request:[143,271,70,.15,.29],forward:[390,515,70,.39,.51],response:[515,390,103,.59,.72],charge:[271,143,103,.72,.86]}[phase];
+ const packet=$('packet');
+ packet.style.display=path&&!reduced?'':'none';
+ if(path){const [a,b,y,from,to]=path;packet.setAttribute('transform','translate('+(a+(b-a)*(p-from)/(to-from))+' '+y+')');packet.style.color=y===70?'#234de6':'#01836e'}
+ const count=Math.round(s.cost*(reduced?Number(p>=.72):Math.max(0,Math.min(1,(p-.72)/.14))));
+ const short=s.short+count,long=s.long+count;
+ const remain=Math.max(0,Math.min(cap-short,s.limit-long));
+ if(lastCount!==count){
+  lastCount=count;
+  text('used',format(short)+' / 500 used');
+  text('left',format(remain));
+  const shortTight=cap-short<=s.limit-long;
+  text('limiter',shortTight?'4 min limit':'24 h limit');
+  $('left').classList.toggle('over',!remain);
+  meter('bar',short,cap);
+  if(isFinite(s.limit)){text('longused',format(long)+' / '+format(s.limit)+' used');meter('longbar',long,s.limit)}
+  $('needle').setAttribute('transform','rotate('+(-74+148*Math.min(1,1-remain/cap))+' -4 -13)');
+ }
+ if(phase===prevPhase)return;
+ prevPhase=phase;
+ const reveal=['response','charge','done'].includes(phase);
+ const rejected=phase==='denied';
+ const pending=lab&&s.idle;
+ text('bill',pending?'Example response size':rejected?'No model call':reveal?'Model response · usage':'Awaiting response');
+ text('in',reveal||pending?format(s.input):'–');text('out',reveal||pending?format(s.output):'–');
+ text('sum',reveal||pending?format(s.input+s.output):rejected?'0':'–');
+ text('account',pending?'Choose a scenario, then simulate a chat.':rejected?'No new tokens charged.':reveal?format(s.short)+' + '+format(s.cost)+' = '+format(s.short+s.cost)+' used in 4 min':'The final cost comes from the model.');
+ const names={ready:'Ready to simulate',start:'1 · Resolve the user and subscription',request:'2 · Send chat completion request',check:'3 · Check each matching limit',forward:'4 · Forward request to model',model:'5 · Generate reply',response:'6 · Read usage.total_tokens = '+format(s.cost),charge:'7 · Update matching counters',done:'HTTP 200 · '+format(s.cost)+' tokens charged',denied:'HTTP 429 · Too many requests'};
+ text('status',names[phase]);
+ $('status').dataset.tone=rejected?'bad':phase==='done'?'good':'';
+ $('client').classList.toggle('active',['ready','start','request','done'].includes(phase));
+ $('gateway').classList.toggle('active',['check','charge','denied'].includes(phase));
+ $('llm').classList.toggle('active',['model','forward','response'].includes(phase));
+}
+function controls(){
+ const ended=step===tour.length-1&&progress===1;
+ $('toggle').innerHTML='<svg><use href="#'+(playing?'pause':ended?'reset':'play')+'"/></svg>'+(playing?'Pause':ended?'Replay':'Play');
+}
+function jump(n){
+ if(n<0||n>=tour.length)return;
+ step=n;progress=playing?0:1;previous=performance.now();show(sample(tour[n]));controls();
+}
+$('toggle').onclick=()=>{
+ playing=!playing;previous=performance.now();
+ if(playing&&progress>=1)jump(step===tour.length-1?0:step);
+ controls();
+};
+$('prev').onclick=()=>jump(step-1);
+$('next').onclick=()=>jump(step+1);
+$('replay').onclick=()=>{playing=true;jump(0)};
+document.addEventListener('visibilitychange',()=>{previous=performance.now()});
+function frame(now){
+ const delta=Math.min(120,Math.max(0,now-previous));previous=now;
+ if(!document.hidden&&((lab&&running)||(!lab&&playing))){
+  progress=Math.min(1,progress+delta/(lab?2300:duration/+($('speed').value)));
+  paint();
+  if(progress>=1){
+   if(lab)finish();
+   else if(step<tour.length-1)jump(step+1);
+   else{playing=false;controls()}
+  }
+ }
+ requestAnimationFrame(frame);
+}
+function windowUsage(rec){
+ if(!rec)return {short:0,long:0};
+ return {short:rec.shortEnd>elapsed?rec.short:0,long:rec.longEnd>elapsed?rec.long:0};
+}
+function scenario(){
+ const data={who:$('who').value,app:$('app').value,model:$('model').value,plan:$('plan').value,at:elapsed,input:+$('input').value,output:+$('output').value};
+ return sample({...data,...windowUsage(memory.get(sample(data).key))});
+}
+function historyTable(){
+ const body=$('history');body.replaceChildren();
+ for(const rec of memory.values()){
+  const s=sample({...rec,...windowUsage(rec)});
+  const row=body.insertRow();
+  row.classList.toggle('selected',s.key===current.key);
+  for(const value of [s.sub,s.who,headings[s.model],format(s.short)+' / 500',isFinite(s.limit)?format(s.long)+' / '+format(s.limit):'—',format(s.remaining)])row.insertCell().textContent=value;
+ }
+ if(!body.rows.length){
+  const td=body.insertRow().insertCell();td.colSpan=6;td.textContent='Your first simulated response will appear here.';
+ }
+}
+function ready(){
+ const s=scenario(),r=memory.get(s.key);
+ const expiry=[];
+ if(s.short)expiry.push('4 min window expires at '+timeText(r.shortEnd));
+ if(s.long&&isFinite(s.limit))expiry.push('24 h window expires at '+timeText(r.longEnd));
+ const explanation=expiry.length?expiry.join('. ')+'.':'This combination has no active usage. Try making two requests as Alice, then switch users or models.';
+ progress=1;
+ show({...s,idle:true,denied:false,cost:0,topic:'Counter lookup',title:s.who+' · '+s.sub,text:explanation+' The controls model time and usage locally.'});
+ historyTable();
+}
+function lock(value){for(const el of $('lab').elements)el.disabled=value}
+function finish(){
+ const s=current;
+ if(!s.denied){
+  const rec=memory.get(s.key)||{};
+  memory.set(s.key,{who:s.who,model:s.model,plan:s.plan,app:s.app,short:s.short+s.cost,long:isFinite(s.limit)?s.long+s.cost:0,
+    shortEnd:s.short?rec.shortEnd:elapsed+4*minute,longEnd:s.long?rec.longEnd:elapsed+day});
+ }
+ running=false;lock(false);historyTable();
+}
+$('lab').onsubmit=e=>{
+ e.preventDefault();if(running)return;
+ const s=scenario();
+ const used=s.short+s.cost;
+ const message=s.denied?'At least one window is exhausted. Advance time or try another user, model or subscription.':format(s.cost)+' tokens apply to '+(isFinite(s.limit)?'both windows':'the four-minute window')+'. '+(s.cost>s.remaining?'The response crosses the limit. The next request will be blocked.':'The remaining allowance falls from '+format(s.remaining)+' to '+format(s.remaining-s.cost)+'.');
+ running=true;lock(true);progress=reduced?1:0;previous=performance.now();
+ show({...s,topic:'Simulated chat',title:s.denied?'Request blocked':s.who+' · '+headings[s.model],text:message,ref:s.denied?6:3});
+ if(reduced)finish();
+};
+$('lab').oninput=()=>{if(!running)ready()};
+$('skip').onclick=()=>{elapsed+=4*minute;ready()};
+$('day').onclick=()=>{elapsed+=day;ready()};
+$('clear').onclick=()=>{memory.clear();elapsed=0;$('lab').reset();ready()};
+let saved;
+function mode(v){
+ if(lab===v)return;
+ if(v){saved={progress,playing};playing=false}
+ else if(running){progress=1;finish()}
+ lab=v;$('lab').hidden=$('ledger').hidden=!lab;$('controls').hidden=lab;
+ $('walk').setAttribute('aria-pressed',String(!lab));$('try').setAttribute('aria-pressed',String(lab));
+ if(lab)ready();
+ else{progress=saved.progress;playing=saved.playing;previous=performance.now();show(sample(tour[step]));controls()}
+}
+$('try').onclick=()=>mode(true);$('walk').onclick=()=>mode(false);
+for(const link of document.querySelectorAll('.source a')){link.target='_blank';link.rel='noopener noreferrer'}
+document.addEventListener('click',e=>{if(!lab&&e.target.closest('a')&&playing){playing=false;controls()}});
+document.addEventListener('keydown',e=>{
+ if(lab||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('select,input,button,summary,a'))return;
+ if(e.key==='ArrowRight')jump(step+1);
+ if(e.key==='ArrowLeft')jump(step-1);
+ if(e.key===' '){e.preventDefault();$('toggle').click()}
+});
+if(reduced)progress=1;
+show(sample(tour[0]));controls();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+

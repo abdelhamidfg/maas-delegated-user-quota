@@ -1,0 +1,98 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: chatbot
+parameters:
+  - name: NAME
+    required: true
+  - name: IMAGE
+    required: true
+objects:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: ${NAME}
+    spec:
+      replicas: 1
+      strategy:
+        type: Recreate
+      selector:
+        matchLabels:
+          app: ${NAME}
+      template:
+        metadata:
+          labels:
+            app: ${NAME}
+        spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: playground
+              image: ${IMAGE}
+              envFrom:
+                - secretRef:
+                    name: ${NAME}-config
+              ports:
+                - name: http
+                  containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /healthz
+                  port: http
+              livenessProbe:
+                httpGet:
+                  path: /healthz
+                  port: http
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 96Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: custom-ca
+                  mountPath: /var/run/playground/trust
+                  readOnly: true
+          volumes:
+            - name: custom-ca
+              secret:
+                secretName: ${NAME}-config
+                optional: true
+                items:
+                  - key: ca.pem
+                    path: ca.pem
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: ${NAME}
+    spec:
+      selector:
+        app: ${NAME}
+      ports:
+        - name: http
+          port: 8080
+          targetPort: http
+  - apiVersion: route.openshift.io/v1
+    kind: Route
+    metadata:
+      name: ${NAME}
+      annotations:
+        haproxy.router.openshift.io/timeout: 120s
+    spec:
+      to:
+        kind: Service
+        name: ${NAME}
+      port:
+        targetPort: http
+      tls:
+        termination: edge
+        insecureEdgeTerminationPolicy: Redirect

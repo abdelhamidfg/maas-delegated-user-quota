@@ -1,0 +1,32 @@
+# Example overrides for another cluster. Use the actual HTTPS Route origins.
+clients:
+  chatbot-web:
+    rootUrl: https://chatbot-web-demo.apps.example.com
+    baseUrl: https://chatbot-web-demo.apps.example.com/
+    adminUrl: ""
+    redirectUris:
+      - https://chatbot-web-demo.apps.example.com/auth/callback
+    webOrigins:
+      - https://chatbot-web-demo.apps.example.com
+    attributes:
+      post.logout.redirect.uris: https://chatbot-web-demo.apps.example.com/
+  chatbot-mobile:
+    rootUrl: https://chatbot-mobile-demo.apps.example.com
+    baseUrl: https://chatbot-mobile-demo.apps.example.com/
+    adminUrl: ""
+    redirectUris:
+      - https://chatbot-mobile-demo.apps.example.com/auth/callback
+    webOrigins:
+      - https://chatbot-mobile-demo.apps.example.com
+    attributes:
+      post.logout.redirect.uris: https://chatbot-mobile-demo.apps.example.com/
+  maas:
+    rootUrl: https://maas.apps.example.com
+    baseUrl: ""
+    adminUrl: ""
+    redirectUris:
+      - https://maas.apps.example.com/*
+    webOrigins:
+      - https://maas.apps.example.com
+    attributes:
+      post.logout.redirect.uris: "+"

@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["keycloakCRName", "clientSecrets", "clients", "realmUris"],
+  "properties": {
+    "keycloakCRName": {"type": "string", "minLength": 1},
+    "demoUserPasswordSecret": {"type": "string"},
+    "clientSecrets": {
+      "type": "object",
+      "required": ["chatbot-web", "chatbot-mobile", "maas"],
+      "propertyNames": {"enum": ["chatbot-web", "chatbot-mobile", "maas"]},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "key"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "key": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "clients": {
+      "type": "object",
+      "propertyNames": {"enum": ["chatbot-web", "chatbot-mobile", "maas", "account", "account-console", "admin-cli", "broker", "realm-management", "security-admin-console"]},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["redirectUris", "webOrigins"],
+        "properties": {
+          "rootUrl": {"type": "string"},
+          "baseUrl": {"type": "string"},
+          "adminUrl": {"type": "string"},
+          "redirectUris": {"$ref": "#/definitions/urls"},
+          "webOrigins": {"$ref": "#/definitions/urls"},
+          "attributes": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "post.logout.redirect.uris": {"type": "string"},
+              "frontchannel.logout.url": {"type": "string"},
+              "backchannel.logout.url": {"type": "string"},
+              "jwks.url": {"type": "string"},
+              "request.uris": {"type": "string"},
+              "logoUri": {"type": "string"},
+              "policyUri": {"type": "string"},
+              "tosUri": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "realmUris": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["webAuthnPolicyExtraOrigins", "webAuthnPolicyPasswordlessExtraOrigins", "shortVerificationUri"],
+      "properties": {
+        "webAuthnPolicyExtraOrigins": {"$ref": "#/definitions/urls"},
+        "webAuthnPolicyPasswordlessExtraOrigins": {"$ref": "#/definitions/urls"},
+        "shortVerificationUri": {"type": "string"}
+      }
+    }
+  },
+  "definitions": {
+    "urls": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}

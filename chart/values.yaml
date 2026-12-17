@@ -1,0 +1,28 @@
+# All enabled applications use this image. Override with a full tag or digest.
+# Quay tag 1.1.0, linux/amd64
+image: quay.io/asoliman/maas-user-quota-demo@sha256:2857d009ca498df2a47083d3cd6af290db2953a25a133317958e871d16f2af50
+imagePullPolicy: IfNotPresent
+# For a private repository, reference a registry Secret in the target project.
+# imagePullSecrets:
+#   - name: quay-pull
+imagePullSecrets: []
+
+# Keys are the Deployment, Service and Route names. Keep application settings
+# and credentials in existing Secrets. Leave host empty for OpenShift's default.
+applications:
+  chatbot-web:
+    enabled: true
+    existingSecret: chatbot-web-config
+    host: ""
+  chatbot-mobile:
+    enabled: true
+    existingSecret: chatbot-mobile-config
+    host: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

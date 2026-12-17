@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whose quota does MaaS use? · OpenShift AI</title>
+<style>
+:root{--ink:#172434;--muted:#536478;--stroke:#d6dfe6;--paper:#f5f7f9;--blue:#2951d6;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--focus:#3966dd;--red:#bd3424}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+a{color:#284dcc;text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration:underline}
+h1,h2,h3,p,dl,dd{margin:0}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+button,select{font-size:14px;font-weight:600}
+button{background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border:1px solid transparent;border-radius:11px}
+button:hover{background:#e6eaf1}
+button:disabled{opacity:.36;cursor:default}
+:focus-visible{outline:3px solid #ee9952;outline-offset:3px}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;flex:none}
+.row,.group{display:flex;align-items:center;gap:12px}
+.row{justify-content:space-between}
+main,header{width:min(1216px,94%);margin:auto}
+header{height:65px;border-bottom:1px solid var(--stroke);font-size:14px}
+header b{font-size:16px;letter-spacing:-.025em}
+header .icon{width:27px;height:27px}
+header a{color:#455a72;font-weight:550;text-decoration:none}
+header .sub{color:var(--muted);padding-left:14px;border-left:1px solid #c9d1da}
+.intro{margin:26px 0 22px;flex-wrap:wrap}
+h1{font-size:clamp(32px,3.25vw,49px);line-height:1.13;letter-spacing:-.052em;font-weight:720}
+.intro p{margin-top:8px;color:var(--muted);font-size:16px}
+.tabs{border:1px solid var(--stroke);background:#ebeff4;padding:4px;border-radius:14px;gap:3px}
+.tabs button{color:#526178;white-space:nowrap;padding:9px 14px}
+.tabs button[aria-pressed=true]{background:white;color:#102640;box-shadow:0 1px 5px #19305321}
+.tabs button[aria-pressed=true] svg{color:var(--blue)}
+.driver{background:#122339;color:white;border-radius:19px;padding:20px 24px 12px;box-shadow:0 6px 20px #142c4c0d}
+.driver .mainRow{align-items:center}
+.driver h2{font-size:clamp(21px,2vw,27px);line-height:1.25;letter-spacing:-.028em;margin-bottom:5px}
+.driver p{color:#cbd9ee;line-height:1.46;font-size:15px;max-width:83ch;min-height:44px}
+.driver a{color:#b4dcff;text-decoration:none;font:600 12px var(--mono);white-space:nowrap}
+.driver .eyebrow{color:#8fb6ff;margin-bottom:6px}
+.eyebrow,.cap{font:650 11px/1.5 var(--mono);letter-spacing:.095em;text-transform:uppercase}
+.controls{gap:5px;flex-shrink:0}
+.controls button,.controls select{background:#203752;border:1px solid #37506e;border-radius:11px;min-height:41px;color:white;padding:9px}
+.controls button:hover,.controls select:hover{background:#324f73}
+.controls #toggle{background:#f5f9ff;color:#152f52;min-width:99px}
+.controls #toggle:hover{background:#cce3ff}
+#speed{padding:7px 6px;font-size:13px}
+#progress{display:flex;gap:6px;margin-top:9px}
+#progress button{flex:1;height:25px;border:none;border-radius:0;padding:0;position:relative}
+#progress button:hover{background:none}
+#progress button:before,#progress button:after{content:"";position:absolute;height:5px;left:0;border-radius:3px}
+#progress button:before{background:#415775;width:100%}
+#progress button:after{width:var(--p,0%);background:#88b3ff}
+#progress button[aria-current=step]:before,#progress button:hover:before{background:#6d85a5}
+#progress button[aria-current=step]:after{background:#dbebff}
+.scope{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:13px;padding:17px 1px;color:#4e6176}
+.scope b{color:#22334a}
+.scope .sep{color:#a1b1c3}
+.scope .end{margin-left:auto}
+.scope .i{width:16px;height:16px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{--tone:#2556ce;--tint:#e6efff;--faint:#f5f9ff;--pen:#214db9;--track:#dce6f8;background:white;border:1px solid #d4dfea;border-radius:20px;overflow:hidden;box-shadow:0 7px 20px #21355706;min-width:0}
+.card.b{--tone:#b6530d;--tint:#ffead4;--faint:#fff9f2;--pen:#a7460b;--track:#f7dfca}
+.cardtop{padding:18px 21px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--stroke)}
+.letter{display:grid;place-items:center;flex:none;width:43px;height:43px;background:var(--tint);color:var(--pen);font-size:20px;font-weight:700;border-radius:13px}
+.cardtop h2{font-size:22px;line-height:1.23;letter-spacing:-.036em}
+.cardtop p{font-size:14px;color:var(--muted);margin-top:3px}
+.diagram{background:radial-gradient(#637f9f25 .9px,transparent 1px) 0 0/16px 16px,var(--faint);padding:9px 10px 6px}
+.diagram svg{display:block;width:100%;height:auto}
+.diagram text{font:600 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--ink)}
+.diagram text.label{font:600 12px var(--mono);fill:#52637a;letter-spacing:1.2px}
+.diagram text.keyid{font:600 12px var(--mono);fill:var(--pen)}
+.diagram text.owner{font:600 15px var(--mono)}
+.diagram .wire{fill:none;stroke:#94a8bd;stroke-width:2.3;stroke-dasharray:4 5}
+.diagram .route{fill:none;stroke:var(--tone);stroke-width:3;stroke-linecap:round}
+.diagram .keybg,.diagram .pool{fill:white;stroke:#cfd9e4;stroke-width:1.5}
+.diagram .focus{stroke:var(--tone);stroke-width:2.4}
+.diagram .stat{font-weight:730;font-size:31px;letter-spacing:-1px}
+.diagram .unit{font:500 13px var(--mono);fill:#52637a}
+.diagram .caption{font-weight:550;font-size:13px;fill:var(--muted)}
+.diagram .low{fill:var(--red)}
+.diagram .flow{fill:var(--tone)}
+.diagram .track{fill:var(--track)}
+.diagram .keymark{fill:var(--tint)}
+.result{padding:15px 20px 17px;display:flex;align-items:flex-start;gap:11px;min-height:80px;border-top:1px solid var(--stroke)}
+.result .mark{border-radius:50%;background:var(--tint);color:var(--pen);width:27px;height:27px;display:grid;place-items:center;flex:none}
+.result .i{width:16px;height:16px}
+.result[data-state=deny] .mark{background:#ffe3db;color:#ae2c20}
+.result[data-state=deny] b{color:#ad281a}
+.result b{display:block;line-height:1.5;font-size:15px}
+.result p{font-size:14px;color:#51627a;margin-top:2px}
+.formula{background:white;border:1px solid var(--stroke);border-radius:16px;padding:16px 20px;margin:18px 0 23px;flex-wrap:wrap}
+.formula h3{font-size:16px;letter-spacing:-.02em}
+.formula p{font-size:14px;color:var(--muted)}
+.tags{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#71819b;font-weight:600}
+.tags span{color:#2b4661;background:#edf2f8;font:600 13px var(--mono);border-radius:7px;padding:7px 10px}
+details,.docs{border-top:1px solid var(--stroke)}
+summary{font-weight:630;cursor:pointer;padding:16px 0}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:0 0 24px}
+.read p,.docs p{font-size:15px;color:var(--muted);margin:5px 0 10px}
+.read h3{font-size:17px;letter-spacing:-.015em}
+pre{color:#e3edff;background:#14263d;border-radius:14px;white-space:pre-wrap;padding:18px;line-height:1.65;font-size:13px;margin:0;overflow-wrap:anywhere}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}
+.docs{padding:15px 0}
+.docs ol{padding-left:22px;display:grid;grid-template-columns:1fr 1fr;gap:9px 32px;font-size:14px}
+.docs li::marker{color:var(--muted)}
+.docs li:target{background:#fff1ba}
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--stroke);padding:17px 0 35px;flex-wrap:wrap}
+#lab{background:white;border:1px solid var(--stroke);border-radius:20px;padding:22px}
+#lab h2{font-size:24px;line-height:1.25;letter-spacing:-.03em}
+#lab p{font-size:15px;color:var(--muted);margin:6px 0 15px}
+#lab fieldset{border:0;padding:0;margin:0;min-width:0}
+#lab label{display:grid;gap:5px;font-size:12px;font-weight:620;color:var(--muted)}
+#lab select,#lab input{border:1px solid #cdd7e4;background:white;border-radius:9px;padding:9px;min-width:0;width:100%;font-size:14px;color:var(--ink);min-height:42px}
+#lab input{cursor:text}
+.fields{display:grid;grid-template-columns:1.5fr 1.5fr 1fr 1fr 1fr;gap:10px}
+.actions{flex-wrap:wrap;margin:16px 0 22px}
+.actions button{border:1px solid var(--stroke);border-radius:9px}
+.actions .primary{background:var(--blue);color:white}
+.actions .primary:hover{background:#163db2}
+.actions .group{flex-wrap:wrap;gap:6px}
+#labResults{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.appBox{background:var(--faint);padding:20px}
+.appBox h3{font-size:20px;letter-spacing:-.02em}
+.keyrow{font:600 13px/1.6 var(--mono);color:var(--pen);overflow-wrap:anywhere;margin-top:6px}
+.amount{font-size:31px;font-weight:700;letter-spacing:-.03em}
+.amount small{font-size:14px;letter-spacing:0;color:var(--muted);font-weight:500}
+.meter{background:var(--track);height:11px;border-radius:6px;margin:12px 0 5px;overflow:hidden}
+.meter div{background:var(--tone);height:100%;transition:width .5s ease}
+#labResults .tag{font-size:12px;border-radius:7px;background:var(--tint);font-weight:650;color:var(--pen);padding:5px 8px}
+#lab #labNote{color:var(--ink);background:#eef3fa;padding:14px 17px;border-radius:12px;margin:15px 0 8px}
+#lab #log{margin:6px 0 0;font-size:14px}
+.tableWrap{overflow:auto;margin:15px 0 0}
+table{font-size:14px;width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th,td{padding:10px 13px;border-bottom:1px solid var(--stroke)}
+th{font-weight:550;color:var(--muted)}
+td{font-family:var(--mono);font-size:13px}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(min-width:1031px) and (max-height:850px){
+header{height:51px}.intro{margin:17px 0}.intro p{margin-top:4px}
+.driver{padding:15px 20px 6px}#progress{margin-top:4px}.scope{padding:11px 1px}
+.cardtop{padding:13px 17px}.diagram{padding:4px 6px}.diagram svg{max-height:225px}
+.result{min-height:70px;padding:11px 16px}.formula{margin-top:13px}
+}
+@media(max-width:1030px){.panels{gap:12px}.cardtop{padding:16px 12px}.cardtop h2{font-size:20px}.cardtop p{font-size:13px}.result{padding:12px}.diagram{padding:6px 2px}.driver .mainRow{flex-wrap:wrap}.controls{margin:auto}.driver p{min-height:auto}.fields{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:850px){.panels{grid-template-columns:1fr}.card{width:100%}.diagram svg{max-height:260px}.scope .end{margin-left:0}.cardtop h2{font-size:21px}.result{min-height:0}.read,.docs ol{grid-template-columns:1fr}.driver{padding:17px 17px 7px}.scope{font-size:12px;gap:6px;padding:12px 0}.actions .group{gap:5px}#labResults{gap:10px}.intro{margin:21px 0 15px}}
+@media(max-width:600px){
+header{height:55px}header .sub{display:none}
+.intro p{font-size:15px}.tabs{width:100%}.tabs button{flex:1;font-size:13px;padding:8px 5px}.group{gap:8px}
+.controls{gap:4px}.controls button{padding:7px;min-height:36px}.controls #toggle{min-width:86px}.controls #speed{min-height:36px;padding:5px}
+.scope .end{display:none}.driver p{font-size:14px}
+.fields{grid-template-columns:repeat(2,1fr)}#labResults{grid-template-columns:1fr}#lab{padding:14px}
+.cardtop{padding:12px}.letter{width:37px;height:37px}.result p,.result b{font-size:13px}.result{gap:7px}
+.diagram text.label{font-size:15px}.diagram text.owner{font-size:17px}.diagram text.caption,.diagram text.keyid{font-size:15px}.diagram text.unit{font-size:15px}
+.tags{gap:4px}.tags span{font-size:11px;padding:5px}.formula{padding:12px}
+.actions button{padding:8px 9px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="restart" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" stroke-width="2.7"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/></symbol>
+<symbol id="compare" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16M6 9h2m8 0h2"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><circle cx="7.5" cy="10" r="5.5"/><path d="M13 10h10m-3 0v5m-4-5v3M6 10h.1"/></symbol>
+<g id="aliceFace">
+<circle r="29" fill="#cce9e4"/>
+<path d="M-20 13Q-24-24-4-23Q17-28 20 3L23 15Q-3 28-20 13" fill="#29344b"/>
+<path d="M-20 20Q0-2 20 20Q1 38-20 20" fill="#127a76"/>
+<path d="M-5 6v9q6 6 11 0V6" fill="#cb815b"/>
+<path d="M-12-7q1 21 13 20Q14 12 13-6Q2-7-5-15Q-6-9-12-7" fill="#f5b786"/>
+<path d="M-5-2v1m11-1v1" stroke="#332e43" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M-3 5q4 4 7 0" fill="none" stroke="#973b36" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="-13" cy="6" r="1.9" fill="#ffdc82"/><circle cx="14" cy="6" r="1.9" fill="#ffdc82"/>
+</g>
+<g id="bobFace">
+<circle r="29" fill="#e8defd"/>
+<path d="M-20 20Q0-2 20 20Q1 38-20 20" fill="#7252b6"/>
+<path d="M-6 6v9q6 6 12 0V6" fill="#9c543c"/>
+<rect x="-14" y="-19" width="28" height="33" rx="14" fill="#bc7753"/>
+<path d="M-14-5Q-22-21-10-22Q-2-29 5-23Q18-24 16-9L13-4L10-13Q0-9-10-13Z" fill="#352c40"/>
+<g fill="none" stroke="#2a2433" stroke-width="1.7"><circle cx="-6" cy="-3" r="5"/><circle cx="6" cy="-3" r="5"/><path d="M-1-3h2"/></g>
+<path d="M-6-3h.1M6-3h.1" stroke="#332e43" stroke-width="3" stroke-linecap="round"/>
+<path d="M-3 6q3 3 6 0" fill="none" stroke="#702d2b" stroke-width="1.7" stroke-linecap="round"/>
+</g>
+</svg>
+<header class="row">
+<div class="group"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 1 14 8-14 8L2 9z" fill="#e64137"/><path d="m2 15 14 8 14-8v-4l-14 8-14-8z" fill="#ad231d"/><path d="m2 22 14 8 14-8v-4l-14 8-14-8z" fill="#e64137"/></svg><b>OpenShift AI</b><span class="sub">Models as a Service</span></div>
+<a href="#docs" class="group"><svg class="i"><use href="#book"/></svg>Documentation</a>
+</header>
+<main>
+<section class="intro row">
+<div><h1>Whose quota does MaaS use?</h1><p>Both users sign in with Keycloak. The owner of the inference key determines whose tokens are charged.</p></div>
+<div class="tabs group" role="group" aria-label="View">
+<button id="tour" aria-pressed="true"><svg class="i"><use href="#compare"/></svg>Compare flows</button>
+<button id="labMode" aria-pressed="false"><svg class="i"><use href="#tune"/></svg>Two-app simulator</button>
+</div>
+</section>
+<section id="story">
+<div class="driver">
+<div class="row mainRow">
+<div><div class="eyebrow" id="stage"></div><h2 id="title"></h2><p id="text"></p></div>
+<div class="controls group" aria-label="Playback controls">
+<button id="back" aria-label="Previous step" title="Previous step"><svg class="i"><use href="#prev"/></svg></button>
+<button id="toggle"></button>
+<button id="nextStep" aria-label="Next step" title="Next step"><svg class="i"><use href="#next"/></svg></button>
+<button id="restartBtn" title="Restart animation" aria-label="Restart animation"><svg class="i"><use href="#restart"/></svg></button>
+<select id="speed" aria-label="Speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</div></div>
+<div id="progress" role="group" aria-label="Choose an animation step"></div>
+</div>
+<div class="scope"><span><b>sub-test</b></span><span class="sep">/</span><b>Qwen 2.5</b><span class="sep">/</span><span>500 tokens per 4 min</span><span class="end group"><svg class="i"><use href="#clock"/></svg><span id="at"></span> · Simulated usage</span></div>
+<div class="panels">
+<article class="card" id="personal">
+<div class="cardtop"><span class="letter">A</span><div><h2>Delegated user keys</h2><p>The chatbot mints a key on each user’s behalf.</p></div></div>
+<div class="diagram" id="one"></div>
+<div class="result" id="answerA"></div></article>
+<article class="card b" id="pooled">
+<div class="cardtop"><span class="letter">B</span><div><h2>Application-owned key</h2><p>The chatbot uses one backend key for everyone.</p></div></div>
+<div class="diagram" id="two"></div>
+<div class="result" id="answerB"></div></article>
+</div>
+</section>
+<section id="lab" hidden>
+<h2>Do web and mobile share a quota?</h2>
+<p>Both apps use backend keys. Choose how the keys are owned, then send a simulated chat from either app. Every combination starts with a limit of 500 tokens per model in four minutes.</p>
+<form id="settings">
+<fieldset class="fields">
+<label>Key owner<select id="owners"><option value="same">Same owner</option><option value="distinct">One per app</option></select></label>
+<label>Subscription<select id="subs"><option value="same">Shared sub-test</option><option value="distinct">One per app</option></select></label>
+<label>Signed-in user<select id="actor"><option>Alice</option><option>Bob</option></select></label>
+<label>Model<select id="model"><option value="qwen">Qwen 2.5</option><option value="tiny">TinyLlama</option></select></label>
+<label>Input + output<input type="number" required id="cost" value="180" min="1" max="10000" step="1"></label>
+</fieldset>
+<div class="row actions">
+<div class="group"><button type="submit" class="primary" value="web">Send from web</button><button type="submit" class="primary" value="mobile">Send from mobile</button></div>
+<div class="group"><button type="button" id="rotate"><svg class="i"><use href="#key"/></svg>Rotate keys</button><button type="button" id="advance">+4 min</button><button type="button" id="resetLab">Reset</button></div>
+</div>
+</form>
+<div id="labResults">
+<article class="card appBox" id="labWeb"></article>
+<article class="card appBox b" id="labMobile"></article>
+</div>
+<p id="labNote"></p><p id="log" role="status"></p>
+<div class="tableWrap"><table><thead><tr><th>Time</th><th>User</th><th>App / key</th><th>MaaS owner</th><th>Subscription</th><th>Model</th><th>Charged</th><th>Status</th></tr></thead><tbody id="logRows"></tbody></table></div>
+</section>
+<div class="formula row">
+<div><h3>What identifies a quota counter?</h3><p>The observed policy uses the validated username and the model-scoped subscription key.</p></div>
+<div class="tags" aria-label="Owner times subscription times model times time window"><span>Owner</span>×<span>Subscription</span>×<span>Model</span>×<span>Window</span></div>
+</div>
+<details>
+<summary>How Keycloak, MaaS and Limitador resolve identity</summary>
+<div class="read">
+<div>
+<h3>A · Delegated access in the demo</h3>
+<p>Alice signs in to <code>chatbot-web</code>. The backend exchanges her token through the <code>maas</code> client, then asks MaaS to mint an ephemeral key for her subscription. When Alice is the validated owner, her username selects the counter. The chatbot keeps the key in the server session. <a href="#s1">[1]</a></p>
+<h3>B · A dedicated application identity</h3>
+<p>The example assumes a pre-provisioned MaaS key owned by <code>svc-web</code> with model access and subscription entitlement. Store it in an OpenShift Secret. The backend authenticates users and checks their access before forwarding requests. The application records individual usage if needed. <a href="#s2">[2]</a></p>
+</div>
+<div><pre># API key path in maas-gateway-auth
+auth.identity.userid
+  ← auth.metadata.apiKeyValidation.username
+
+# Example selected_subscription_key
+models-as-a-service/sub-test@llm/qwen25-7b-instruct
+
+# TokenRateLimitPolicy on the Qwen route
+counters:
+  - expression: auth.identity.selected_subscription_key
+  - expression: auth.identity.userid
+rates:
+  - limit: 500
+    window: 4m</pre>
+<p>This is a policy excerpt from the demo. The subscription key includes the model. The key ID and Keycloak client ID do not appear in the counter expressions. <a href="#s3">[3]</a></p></div>
+</div></details>
+<details>
+<summary>Can groups, separate subscriptions or new keys change the result?</summary>
+<div class="read"><div><h3>Membership and key rotation</h3>
+<p>Membership in <code>standard-users</code> can qualify both people for <code>sub-test</code>. A matching <code>MaaSAuthPolicy</code> also grants model access. Group membership alone does not pool usage. In B, anyone the app allows to use its backend key spends the same allowance for that model, even across different login groups. <a href="#s4">[4]</a></p>
+<p>A new API key ID, an expired session or a second Keycloak client leaves the same counter in place if the validated owner, subscription, model and active window stay the same.</p></div>
+<div><h3>Two apps and two models</h3>
+<p>Two keys minted by the same administrator for the same subscription and model share a quota. Give web and mobile different MaaS owners or different subscriptions to separate them. For separate subscriptions, restrict each backend to its assigned subscription when minting keys. <a href="#s5">[5]</a></p>
+<p>Qwen and TinyLlama have their own counters. A single cap across all models requires an additional aggregate budget. Use the simulator to switch models and observe the separate balances.</p></div></div>
+</details>
+<details>
+<summary>How to enforce both user limits and an application budget</summary>
+<div class="read"><div><h3>Keep the current delegated flow</h3>
+<p>Retain native MaaS user limits. Before forwarding each request, the backend can reserve an allowance from a shared application budget in Redis or Valkey, then reconcile with the model’s actual usage. This preserves user attribution in MaaS.</p>
+<h3>Use a shared backend key</h3><p>Let MaaS enforce the application owner’s limit per model. Enforce user limits in the app using the signed-in identity. MaaS sees only the application owner for inference.</p></div>
+<div><h3>Why the example reaches 520 of 500</h3>
+<p>The animation illustrates an admission check followed by reporting <code>usage.total_tokens</code> from the model’s response. A request can finish over the limit before the next request is rejected. The demo clamps displayed availability at zero and models a new four-minute window after expiry. Actual admission behavior depends on gateway configuration. <a href="#s6">[6]</a></p>
+<p>For a strict budget, account for concurrent requests, bound output tokens and handle uncertain charges after timeouts. Prometheus and Perses can show consumption while the gateway or application handles enforcement. <a href="#s7">[7]</a></p></div></div>
+</details>
+<section class="docs" id="docs"><h3>Documentation</h3>
+<ol>
+<li id="s1"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/advanced-administration/external-oidc/">MaaS · External OIDC and identity providers ↗</a></li>
+<li id="s2"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/concepts/api-key-authentication/">MaaS · API key authentication and ownership ↗</a></li>
+<li id="s3"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/architecture-internals/authentication-internals/">MaaS · Gateway identity and subscription selection ↗</a></li>
+<li id="s4"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/advanced-administration/subscription-cardinality/">MaaS · Subscription cardinality and groups ↗</a></li>
+<li id="s5"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/reference/crds/maas-subscription/">MaaS · Subscription fields and rate limits ↗</a></li>
+<li id="s6"><a href="https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.3/pdf/deploying_red_hat_connectivity_link/Red_Hat_Connectivity_Link-1.3-Deploying_Red_Hat_Connectivity_Link-en-US.pdf#page=20">Red Hat · Token rate limiting, §1.3.1 (PDF) ↗</a></li>
+<li id="s7"><a href="https://opendatahub-io.github.io/models-as-a-service/latest/observability/metrics-and-dashboards/">MaaS · Metrics and dashboards ↗</a></li>
+</ol>
+</section>
+<footer class="row"><span>Offline demonstration · Example keys and simulated requests · No cluster connection</span><a href="#">Back to top ↑</a></footer>
+<div class="sr" role="status" id="sr"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const txt=(id,value)=>{if($(id).textContent!==String(value))$(id).textContent=value};
+const icon=name=>'<svg class="i" aria-hidden="true"><use href="#'+name+'"/></svg>';
+const N=500, users=['Alice','Bob'];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=n=>n.toLocaleString('en-US');
+const steps=[
+ {title:'Two people sign in to chatbot-web',at:'00:00',topic:'Identity',ref:1,
+ text:'Alice and Bob belong to standard-users. In A, the chatbot exchanges each user’s token to mint a personal key. In B, the backend uses a key owned by svc-web.',
+ a:['Two owners, two allowances','Alice and Bob each start with 500 tokens.'],
+ b:['One owner, one allowance','Everyone using this key draws from the same 500 tokens.']},
+ {title:'Alice spends 320 tokens',at:'00:15',topic:'First request',ref:2,user:0,cost:320,
+ text:'Qwen reports 120 input tokens and 200 output tokens. Both gateways record 320. Watch which username receives the charge in each scenario.',
+ a:['Alice has 180 left','500 − 320 = 180. Bob still has all 500 tokens.'],
+ b:['The app has 180 left','500 − 320 = 180. This is also all Bob can use.']},
+ {title:'Bob sends a 120-token chat',at:'00:40',topic:'Same group',ref:4,user:1,cost:120,
+ text:'Bob uses the same model and subscription. In A, MaaS resolves Bob’s own username. In B, it sees svc-web again, even though Bob signed in separately.',
+ a:['Bob has 380 left','500 − 120 = 380. Alice stays at 180.'],
+ b:['The app has 60 left','500 − 320 − 120 = 60 for everyone.']},
+ {title:'A new key keeps the old balance',at:'01:00',topic:'Key rotation',ref:3,rotate:true,
+ text:'Alice signs back in and receives another key. The app owner also rotates its backend key. The key IDs change while the owner, subscription, model and window stay the same.',
+ a:['Alice still has 180 left','Key A2 belongs to Alice. Bob keeps key B1.'],
+ b:['The app still has 60 left','Key S2 still belongs to svc-web.']},
+ {title:'Alice’s next reply costs 80 tokens',at:'01:20',topic:'After the response',ref:6,user:0,cost:80,
+ text:'In this example the gateway checks the existing balance first. It learns the final cost after Qwen responds, so the shared counter can cross 500.',
+ a:['Alice has 100 left','180 − 80 = 100. Her request fits.'],
+ b:['The app is 20 tokens over','440 + 80 = 520 used. The available balance is zero.']},
+ {title:'Can Bob still send a message?',at:'01:45',topic:'Gateway decision',ref:3,user:1,cost:60,
+ text:'Bob’s question reaches Qwen in A and costs 60 tokens. In B, the gateway rejects the request before inference because the shared owner is already over its limit.',
+ a:['HTTP 200 · Bob gets a reply','380 − 60 = 320. Alice has 100 left.'],
+ b:['HTTP 429 · Bob is blocked','The shared counter stays at 520. No model tokens are added.']},
+ {title:'Both users can send messages again',at:'05:00',topic:'Window expiry',ref:5,reset:true,
+ text:'Enough time has passed for each four-minute window to expire. The next chat starts fresh. Changing the owner or subscription also selects a different counter.',
+ a:['Each user has 500 available','MaaS can attribute inference usage to each person.'],
+ b:['The app has 500 available','The backend must track individual usage if needed.']}
+];
+const frames=[];
+let used=[0,0,0];
+for(const event of steps){
+ const before=[...used],delta=[0,0,0],blocked=[false,false,false];
+ if(event.reset)before.forEach((v,i)=>delta[i]=-v);
+ if(event.cost)for(const i of [event.user,2]){
+  blocked[i]=before[i]>=N;
+  if(!blocked[i])delta[i]=event.cost;
+ }
+ used=before.map((v,i)=>v+delta[i]);
+ frames.push({before,delta,blocked});
+}
+const mid=135,Y=[81,191];
+function person(i,side){
+ const y=Y[i];
+ return '<g transform="translate(51 '+y+')"><circle id="halo'+side+i+'" r="35" cy="-8" fill="none" stroke-width="3" stroke="var(--tone)" opacity="0"/><use href="#'+(i?'bob':'alice')+'Face" y="-8"/><text text-anchor="middle" y="39" style="font-weight:700;font-size:17px">'+users[i]+'</text></g>';
+}
+function keyBox(i,y,name,id){
+ return '<g transform="translate(155 '+(y-35)+')"><rect id="box'+i+'" class="keybg" width="162" height="70" rx="13"/><rect x="12" y="11" rx="7" width="29" height="24" class="keymark"/><use href="#key" x="16" y="14" width="21" height="21" fill="none" stroke="var(--tone)" stroke-width="2.3" stroke-linecap="round"/><text x="50" y="28" id="id'+i+'" class="keyid">KEY '+id+'</text><text x="15" y="56" class="owner">'+name+'</text></g>';
+}
+function pool(i,y){
+ return '<g transform="translate(389 '+(y-46)+')"><rect id="pool'+i+'" class="pool" width="163" height="92" rx="14"/><text class="stat" x="13" y="34" id="amount'+i+'">500</text><text class="unit" x="81" y="32">/ 500</text><rect class="track" x="14" y="44" width="135" height="10" rx="5"/><rect class="flow" id="meter'+i+'" x="14" y="44" width="135" height="10" rx="5"/><text x="14" y="76" id="spent'+i+'" class="caption">0 used</text></g>';
+}
+function diagram(side){
+ const shared=side===1;
+ let content='<svg viewBox="0 0 568 248" role="img" aria-label="'+(shared?'Alice and Bob both use the key owned by svc-web.':'Each user has their own key and quota.')+'"><g text-anchor="middle"><text class="label" x="54" y="22">SSO USER</text><text class="label" x="236" y="22">KEY OWNER</text><text class="label" x="470" y="22">TOKENS LEFT</text></g>';
+ Y.forEach((y,i)=>{
+  const end=shared?mid:y;
+  const path='M87 '+(y-8)+' C121 '+(y-8)+' 118 '+end+' 155 '+end;
+  content+='<path class="wire" id="before'+side+i+'" d="'+path+'"/>';
+  if(!shared||!i)content+='<path class="wire" id="after'+(shared?2:i)+'" d="M317 '+end+'H389"/>';
+ });
+ content+='<path class="route" id="trail'+side+'" opacity="0"/>';
+ content+=person(0,side)+person(1,side);
+ if(shared){
+  content+=keyBox(2,mid,'svc-web','S1')+pool(2,mid);
+  content+='<g text-anchor="middle"><text class="caption" x="236" y="81">Shared backend key</text><text class="caption" x="470" y="202">Alice + Bob</text></g>';
+ }else content+=keyBox(0,Y[0],'alice','A1')+keyBox(1,Y[1],'bob','B1')+pool(0,Y[0])+pool(1,Y[1]);
+ content+='<g id="packet'+side+'" opacity="0"><circle r="12" class="flow" opacity=".2"/><circle r="7" class="flow" stroke="white" stroke-width="2"/></g></svg>';
+ return content;
+}
+$('one').innerHTML=diagram(0);$('two').innerHTML=diagram(1);
+let step=0,playing=!reduced,t=reduced?1:0,last=performance.now(),inLab=false,wasPlaying=false;
+const segments=steps.map((s,i)=>{
+ const btn=document.createElement('button');btn.title=(i+1)+' · '+s.title;
+ btn.setAttribute('aria-label',btn.title);btn.onclick=()=>seek(i);
+ $('progress').appendChild(btn);return btn;
+});
+const bound=x=>Math.max(0,Math.min(1,x));
+const eased=x=>x*x*(3-2*x);
+function updateWidget(i,val,focus){
+ const remaining=Math.max(0,N-val);
+ txt('amount'+i,remaining);txt('spent'+i,val>N?val+' used · +'+(val-N):val+' used');
+ $('amount'+i).classList.toggle('low',remaining===0);
+ $('spent'+i).classList.toggle('low',remaining===0);
+ $('meter'+i).setAttribute('width',135*remaining/N);
+ $('pool'+i).classList.toggle('focus',focus);
+ $('pool'+i).style.stroke=remaining?'':'#d84b32';
+}
+function packet(side,user,x){
+ const dot=$('packet'+side),trail=$('trail'+side);
+ let path,j;
+ if(x>=.09&&x<.3){path=$('before'+side+user);j=(x-.09)/.21}
+ else if(x>=.4&&x<.61){path=$('after'+(side?2:user));j=(x-.4)/.21}
+ if(!path||reduced){dot.setAttribute('opacity','0');trail.setAttribute('opacity','0');return}
+ const len=path.getTotalLength(),s=eased(bound(j))*len,point=path.getPointAtLength(s);
+ dot.setAttribute('opacity','1');dot.setAttribute('transform','translate('+point.x+' '+point.y+')');
+ trail.setAttribute('opacity','.8');trail.setAttribute('d',path.getAttribute('d'));trail.setAttribute('stroke-dasharray',s+' '+(len+1));
+}
+let previousState='';
+function result(id,mark,lines){
+ const el=$(id);
+ el.dataset.state=mark==='stop'?'deny':'ok';
+ el.innerHTML='<span class="mark">'+icon(mark)+'</span><div><b>'+lines[0]+'</b><p>'+lines[1]+'</p></div>';
+}
+function render(){
+ const e=steps[step],f=frames[step],user=e.user;
+ segments[step].style.setProperty('--p',(t*100)+'%');
+ const p=reduced?(t>.45?1:0):eased(bound((t-(e.reset ? .2 : .61))/(e.reset ? .48 : .18)));
+ const loginUser=t<.46?0:1;
+ const loginPhase=(t-loginUser*.46)*1.6;
+ for(let i=0;i<3;i++){
+  const active=e.cost&&(i===user||i===2);
+  const login=step===0&&!reduced&&(i===loginUser||i===2);
+  const highlight=Boolean(active&&t>=.23||e.rotate&&i!==1&&t>.18&&t<.83||login&&loginPhase>.23&&loginPhase<.71);
+  $('box'+i).classList.toggle('focus',highlight);
+  updateWidget(i,f.before[i]+Math.round(f.delta[i]*p),Boolean(active&&t>=.57||login&&loginPhase>.56&&loginPhase<.71));
+ }
+ const rotated=step>3||step===3&&t>=.4;
+ txt('id0',rotated?'KEY A2':'KEY A1');txt('id2',rotated?'KEY S2':'KEY S1');
+ for(let side=0;side<2;side++){
+  for(let i=0;i<2;i++){
+   const active=e.cost?user===i:e.rotate?i===0:step===0&&i===loginUser&&loginPhase<.71;
+   $('halo'+side+i).setAttribute('opacity',active?(!reduced&&t<.63 ? .55+.35*Math.sin(t*18) : .7):0);
+  }
+  if(step===0)packet(side,loginUser,loginPhase);
+  else packet(side,user,e.cost?t:-1);
+ }
+ const phase=!e.cost||t>=.61?'end':t<.26?'identify':'lookup';
+ if(previousState!==phase){
+  previousState=phase;
+  if(phase==='end'){
+   const mark=e.reset?'clock':e.rotate?'restart':e.cost?'check':'info';
+   result('answerA',mark,e.a);
+   result('answerB',f.blocked[2]?'stop':e.cost&&f.before[2]+f.delta[2]>N?'info':mark,e.b);
+  }else if(phase==='identify'){
+   result('answerA','key',[users[user]+' sends a message','The backend selects '+users[user]+'’s personal key.']);
+   result('answerB','key',[users[user]+' sends the same message','The backend selects its shared application key.']);
+  }else{
+   result('answerA','info',['MaaS validates the key owner','Check '+users[user]+'’s balance for sub-test and Qwen.']);
+   result('answerB','info',['MaaS validates the key owner','Check svc-web’s balance for sub-test and Qwen.']);
+  }
+ }
+}
+function playback(){
+ const ended=step===steps.length-1&&t===1;
+ $('toggle').innerHTML=icon(playing?'pause':ended?'restart':'play')+(playing?'Pause':ended?'Replay':'Play');
+}
+function show(){
+ const e=steps[step];
+ txt('stage','Step '+(step+1)+' / '+steps.length+'   ·   '+e.topic);txt('title',e.title);txt('at','+'+e.at);
+ $('text').innerHTML=e.text+' <a href="#s'+e.ref+'" aria-label="Source '+e.ref+'">['+e.ref+']</a>';
+ txt('sr',e.title+'. '+e.text+' A. '+e.a.join('. ')+' B. '+e.b.join('. '));
+ segments.forEach((seg,i)=>{seg.style.setProperty('--p',i<step?'100%':'0%');seg.setAttribute('aria-current',i===step?'step':'false')});
+ $('back').disabled=step===0;$('nextStep').disabled=step===steps.length-1;
+ previousState='';render();playback();
+}
+function seek(i){
+ if(i<0||i>=steps.length)return;
+ step=i;t=playing?0:1;last=performance.now();show();
+}
+$('back').onclick=()=>seek(step-1);$('nextStep').onclick=()=>seek(step+1);
+$('restartBtn').onclick=()=>{playing=true;seek(0)};
+$('toggle').onclick=()=>{
+ playing=!playing;last=performance.now();
+ if(playing&&t>=1)seek(step===steps.length-1?0:step);
+ playback();
+};
+function tick(now){
+ const delta=Math.min(160,Math.max(0,now-last));last=now;
+ if(!document.hidden&&playing&&!inLab){
+  t=Math.min(1,t+delta*Number($('speed').value)/9000);render();
+  if(t>=1){
+   if(step===steps.length-1){playing=false;playback()}
+   else seek(step+1);
+  }
+ }
+ requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>last=performance.now());
+document.addEventListener('keydown',ev=>{
+ if(inLab||ev.metaKey||ev.altKey||ev.ctrlKey||ev.target.matches('select,button,a,input,summary'))return;
+ if(ev.key==='ArrowLeft')seek(step-1);
+ if(ev.key==='ArrowRight')seek(step+1);
+ if(ev.key===' '){ev.preventDefault();$('toggle').click()}
+});
+document.addEventListener('click',ev=>{
+ if(ev.target.closest('a')&&playing){playing=false;playback()}
+});
+for(const a of document.querySelectorAll('#docs a')){a.target='_blank';a.rel='noopener noreferrer'}
+let simulationTime=0,keyNumber=1;
+const ledger=new Map();
+function identity(app){
+ const owner=$('owners').value==='same'?'svc-chat':'svc-'+app;
+ const subscription=$('subs').value==='same'?'sub-test':'sub-'+app;
+ const model=$('model').value==='qwen'?'Qwen 2.5':'TinyLlama';
+ const key=[owner,subscription,model,'4m'].join('/');
+ const id=(app==='web'?'W':'M')+keyNumber;
+ const used=ledger.get(key)||0;
+ return {owner,subscription,model,key,id,used,left:Math.max(0,N-used)};
+}
+function drawLab(msg){
+ const web=identity('web'),mobile=identity('mobile'),shared=web.key===mobile.key;
+ for(const [name,data] of [['Web',web],['Mobile',mobile]]){
+  const box=$('lab'+name);
+  if(!box.childElementCount)box.innerHTML='<div class="row"><h3>chatbot-'+name.toLowerCase()+'</h3><span class="tag"></span></div><div class="keyrow"></div><div class="meter"><div></div></div><div class="amount"></div>';
+  box.querySelector('.tag').textContent='KEY '+data.id;
+  box.querySelector('.keyrow').textContent=data.owner+' / '+data.subscription+' / '+data.model;
+  box.querySelector('.meter div').style.width=(data.left/N*100)+'%';
+  box.querySelector('.amount').innerHTML=fmt(data.left)+' <small>left · '+fmt(data.used)+' used</small>';
+ }
+ const reason=web.owner!==mobile.owner&&web.subscription!==mobile.subscription?'Both the owner and the subscription differ.':web.owner!==mobile.owner?'Each key belongs to a different owner.':'Each key selects a different subscription.';
+ txt('labNote',shared?'One shared counter. Both keys resolve to the same owner, subscription and model. A charge in either app reduces both displayed balances.':'Two independent counters. '+reason+' Switching the signed-in user still uses the backend key for that app.');
+ txt('log','Minute '+simulationTime+' · '+msg);
+}
+$('settings').onsubmit=ev=>{
+ ev.preventDefault();
+ const app=ev.submitter?.value||'web',user=$('actor').value;
+ const r=identity(app),cost=Number($('cost').value);
+ const charge=r.left?cost:0;
+ const status=r.left?'200':'429';
+ if(charge)ledger.set(r.key,r.used+charge);
+ const row=$('logRows').insertRow(0);
+ for(const value of ['+'+simulationTime+'m',user,app+' / '+r.id,r.owner,r.subscription,r.model,fmt(charge),status])row.insertCell().textContent=value;
+ const message=charge?user+' used '+fmt(charge)+' tokens from '+app+'. MaaS charged '+r.owner+'.'+(charge>r.left?' This response crossed the limit.':''):user+' received HTTP 429 from '+app+'. No tokens were charged.';
+ drawLab(message);
+};
+for(const id of ['owners','subs','actor','model'])$(id).onchange=()=>{
+ if(['owners','subs'].includes(id))keyNumber++;
+ drawLab(id==='actor'?'The app user changed. The backend key owner stayed the same.':'Balances are retained for each combination until the window expires.');
+};
+$('rotate').onclick=()=>{keyNumber++;drawLab('The key IDs changed. Both owners and balances stayed the same.')};
+$('advance').onclick=()=>{simulationTime+=4;ledger.clear();drawLab('All previous four-minute windows have expired.')};
+$('resetLab').onclick=()=>{$('settings').reset();ledger.clear();keyNumber=1;simulationTime=0;$('logRows').replaceChildren();drawLab('Simulation reset.')};
+function mode(lab){
+ if(inLab===lab)return;
+ if(lab){wasPlaying=playing;playing=false}
+ else{playing=wasPlaying;last=performance.now()}
+ inLab=lab;$('lab').hidden=!lab;$('story').hidden=lab;
+ $('tour').setAttribute('aria-pressed',String(!lab));$('labMode').setAttribute('aria-pressed',String(lab));playback();
+}
+$('tour').onclick=()=>mode(false);$('labMode').onclick=()=>mode(true);
+drawLab('Send from web, then switch to Bob and send from mobile.');show();requestAnimationFrame(tick);
+</script>
+</body>
+</html>

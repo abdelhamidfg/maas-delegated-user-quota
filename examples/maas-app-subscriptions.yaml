@@ -1,0 +1,47 @@
+# Per-user, per-model limits. The groups match the existing sub-test-policy.
+# Each chatbot must restrict key creation to its assigned subscription.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: sub-chatbot-web
+  namespace: models-as-a-service
+spec:
+  owner:
+    groups:
+      - name: standard-users
+      - name: rhods-admins
+  modelRefs:
+    - name: qwen25-7b-instruct
+      namespace: llm
+      tokenRateLimits:
+        - limit: 500
+          window: 4m
+        - limit: 10000
+          window: 24h
+    
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: sub-chatbot-mobile
+  namespace: models-as-a-service
+spec:
+  owner:
+    groups:
+      - name: standard-users
+      - name: rhods-admins
+  modelRefs:
+    - name: qwen25-7b-instruct
+      namespace: llm
+      tokenRateLimits:
+        - limit: 500
+          window: 4m
+        - limit: 5000
+          window: 24h
+    - name: tinyllama
+      namespace: llm
+      tokenRateLimits:
+        - limit: 500
+          window: 4m
+        - limit: 5000
+          window: 24h

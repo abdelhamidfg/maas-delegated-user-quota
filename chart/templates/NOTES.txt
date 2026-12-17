@@ -1,0 +1,13 @@
+Check the rollout and public URL for each application in {{ .Release.Namespace }}.
+{{ range $name, $app := .Values.applications -}}
+{{ if $app.enabled }}
+oc rollout status deployment/{{ $name }} -n {{ $.Release.Namespace }}
+oc get route {{ $name }} -n {{ $.Release.Namespace }} -o jsonpath='https://{.spec.host}{"\n"}'
+{{ end -}}
+{{ end }}
+Each APP_ORIGIN must match the corresponding HTTPS URL. After editing an
+application Secret, restart its Deployment to reload the settings.
+
+Check service health and MaaS discovery connectivity with:
+helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+Sign in to a chatbot and send a prompt to verify user access to the model.

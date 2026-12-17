@@ -1,0 +1,22 @@
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: ${MAAS_SUBSCRIPTION}
+  namespace: models-as-a-service
+  labels:
+    app.kubernetes.io/managed-by: maas-chatbot-setup
+    app.kubernetes.io/instance: "${DEPLOYMENT_NS}"
+  annotations:
+    maas-chatbot-setup/model-ref: "${MODEL_NS}/${MODEL_NAME}"
+    openshift.io/display-name: "frontend-apps-subscription – ${DEPLOYMENT_NS}"
+spec:
+  owner:
+    groups:
+      - name: standard-users
+  modelRefs:
+    - name: "${MODEL_NAME}"
+      namespace: "${MODEL_NS}"
+      tokenRateLimits:
+        - limit: ${MAAS_TOKENS_PER_MINUTE}
+          window: 4m
+  priority: 0

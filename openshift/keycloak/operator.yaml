@@ -1,0 +1,20 @@
+# Adapted from rh-aiservices-bu/rhoai-maas-guide (Apache-2.0). See README.md for changes.
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: rhbk-og
+  namespace: "${DEPLOYMENT_NS}"
+spec:
+  targetNamespaces:
+  - "${DEPLOYMENT_NS}"
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: "${DEPLOYMENT_NS}"
+spec:
+  channel: "${RHBK_CHANNEL}"
+  name: rhbk-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

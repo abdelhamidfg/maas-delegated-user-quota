@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+.env
+.env.*
+.env[0-9]*
+!.env.example
+*.pem
+*.key
+.DS_Store
+/.generated/

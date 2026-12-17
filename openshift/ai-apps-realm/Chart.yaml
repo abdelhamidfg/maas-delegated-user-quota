@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ai-apps-realm
+description: Import the ai-apps realm for the MaaS chatbot demo with the Keycloak Operator
+type: application
+version: 0.1.0
+appVersion: "26.6.10"

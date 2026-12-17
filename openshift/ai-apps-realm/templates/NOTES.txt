@@ -1,0 +1,16 @@
+The Keycloak Operator processes this import asynchronously. Check the result with
+
+oc get keycloakrealmimport {{ .Release.Name }} -n {{ .Release.Namespace }} -o jsonpath='{.status.conditions}'
+
+Look for Done=True and HasErrors=False. Check ai-apps in Keycloak too.
+An existing realm is skipped.
+{{ if .Values.demoUserPasswordSecret -}}
+This demo import includes alice and bob in standard-users.
+{{ else -}}
+The export contains no human accounts.
+{{ end -}}
+After verifying a new import, clean up the import resources with
+
+helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+The imported realm and externally managed client credentials remain in place.

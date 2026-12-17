@@ -1,0 +1,75 @@
+{{- /* Probe the same discovery endpoint as the installer. Only signed-in users can test inference. */ -}}
+{{- range $name, $app := .Values.applications }}
+{{- if $app.enabled }}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ printf "%s-test-maas" $name | quote }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  activeDeadlineSeconds: 90
+  {{- with $.Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: connectivity
+      image: {{ $.Values.image | quote }}
+      imagePullPolicy: {{ $.Values.imagePullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        {{- toYaml $.Values.resources | nindent 8 }}
+      env:
+        - name: SERVICE
+          value: {{ $name | quote }}
+        {{- range $key := list "MAAS_BASE_URL" "NODE_EXTRA_CA_CERTS" }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $app.existingSecret | quote }}
+              key: {{ $key }}
+              optional: {{ eq $key "NODE_EXTRA_CA_CERTS" }}
+        {{- end }}
+      volumeMounts:
+        - name: custom-ca
+          mountPath: /var/run/playground/trust
+          readOnly: true
+      command: ["node", "--input-type=module", "-e"]
+      args:
+        - |
+          async function check(label, url, allowed) {
+            const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+            await response.body?.cancel();
+            console.log(label, response.status);
+            if (!allowed.includes(response.status)) throw new Error(label + ' check failed');
+          }
+          const { SERVICE, MAAS_BASE_URL } = process.env;
+          await check(SERVICE, 'http://' + SERVICE + ':8080/healthz', [200]);
+          const base = new URL(MAAS_BASE_URL.trim());
+          if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
+            throw new Error('Expected an HTTPS MaaS base URL without credentials, query or fragment');
+          }
+          await check('MaaS discovery without credentials', base.href.replace(/\/$/, '') + '/maas-api/v1/models', [200, 401, 403]);
+  volumes:
+    - name: custom-ca
+      secret:
+        secretName: {{ $app.existingSecret | quote }}
+        optional: true
+        items:
+          - key: ca.pem
+            path: ca.pem
+{{- end }}
+{{- end }}

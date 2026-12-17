@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="790" viewBox="0 0 1320 790" role="img" aria-labelledby="title desc">
+  <title id="title">Keycloak realm ai-apps and its nine OIDC clients</title>
+  <desc id="desc">Two confidential chatbot clients, chatbot-web and chatbot-mobile, each use their own secret and authorization code with PKCE. Both have the default client scope maas-audience, which adds maas to the user access token's audience. Each backend authenticates as the third client, maas, to exchange that access token. The exchanged token represents the user and carries group names. Six built-in clients handle account management, administration and identity brokering.</desc>
+  <defs>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#172742}
+      .label{font-size:15px;font-weight:700;letter-spacing:1.7px;fill:#53637b}
+      .big{font-size:38px;font-weight:700;letter-spacing:-.8px}
+      .id{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-weight:700;font-size:25px;letter-spacing:-.6px}
+      .body{font-size:19px;fill:#3b5068}
+      .small{font-size:17px;fill:#495d74}
+      .builtin{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-size:19px;fill:#263d59}
+      .purple{fill:#523baa}
+      .teal{fill:#006c64}
+      .icon{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+      .wire{fill:none;stroke:#6c5ab7;stroke-width:3;stroke-linejoin:round}
+    </style>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+      <path d="M0 0 12 6 0 12Z" fill="#6c5ab7"/>
+    </marker>
+  </defs>
+
+  <rect width="1320" height="790" rx="24" fill="#f6f8fc"/>
+  <rect x="1" y="1" width="1318" height="788" rx="23" fill="none" stroke="#d4deeb" stroke-width="2"/>
+  <path d="M24 0H1296Q1320 0 1320 24V116H0V24Q0 0 24 0" fill="#162840"/>
+  <g transform="translate(45 27)" class="icon" color="#84e5d3">
+    <path d="M29 1 54 11V29Q54 48 29 61 4 48 4 29V11Z"/>
+    <circle cx="29" cy="25" r="7"/><path d="M29 32V43"/>
+  </g>
+  <text x="124" y="43" class="label" style="fill:#a9c0db">KEYCLOAK REALM</text>
+  <text x="122" y="85" class="big" style="fill:white">ai-apps</text>
+  <text x="1274" y="53" text-anchor="end" style="font-size:26px;font-weight:700;fill:white">9 OIDC clients</text>
+  <text x="1274" y="82" text-anchor="end" style="font-size:18px;fill:#c1d2e8">3 demo clients  ·  6 built-in clients</text>
+
+  <text x="46" y="161" class="label purple">SIGN-IN CLIENTS</text>
+  <text x="505" y="161" class="label">DEFAULT CLIENT SCOPE</text>
+  <text x="917" y="161" class="label teal">TOKEN EXCHANGE CLIENT</text>
+  <path class="wire" d="M410 250H441Q458 250 458 267V400Q458 417 441 417H410"/>
+  <path class="wire" d="M458 333H500" marker-end="url(#arrow)"/>
+  <circle cx="458" cy="333" r="5.5" fill="#6c5ab7"/>
+  <path class="wire" d="M825 333H912" marker-end="url(#arrow)"/>
+
+  <g transform="translate(46 183)">
+    <rect width="364" height="135" rx="15" fill="white" stroke="#c9bff2" stroke-width="2"/>
+    <rect x="19" y="17" width="46" height="46" rx="12" fill="#eeeaff"/>
+    <g transform="translate(27 26)" class="icon" color="#6349bb">
+      <rect x="0" y="1" width="30" height="21" rx="3"/><path d="M15 22V28M7 28H23"/>
+    </g>
+    <text x="80" y="48" class="id purple">chatbot-web</text>
+    <text x="22" y="90" class="body">Authorization code + PKCE</text>
+    <text x="22" y="116" class="small">Uses the web app’s client secret</text>
+  </g>
+  <g transform="translate(46 350)">
+    <rect width="364" height="135" rx="15" fill="white" stroke="#c9bff2" stroke-width="2"/>
+    <rect x="19" y="17" width="46" height="46" rx="12" fill="#eeeaff"/>
+    <g transform="translate(32 24)" class="icon" color="#6349bb">
+      <rect x="0" y="0" width="20" height="32" rx="4"/><path d="M7 5H13M9 27H11"/>
+    </g>
+    <text x="80" y="48" class="id purple">chatbot-mobile</text>
+    <text x="22" y="90" class="body">Authorization code + PKCE</text>
+    <text x="22" y="116" class="small">Uses the mobile app’s client secret</text>
+  </g>
+
+  <g transform="translate(505 229)">
+    <rect width="320" height="208" rx="16" fill="#f0edff" stroke="#a99bda" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="160" y="48" text-anchor="middle" class="id purple">maas-audience</text>
+    <text x="160" y="87" text-anchor="middle" class="body">Adds maas to the audience</text>
+    <text x="160" y="114" text-anchor="middle" class="body">of the user’s access token.</text>
+    <rect x="38" y="139" width="244" height="44" rx="9" fill="#fff"/>
+    <text x="160" y="167" text-anchor="middle" class="builtin purple">aud includes maas</text>
+  </g>
+
+  <g transform="translate(917 183)">
+    <rect width="357" height="302" rx="16" fill="#fff" stroke="#81c9c1" stroke-width="2"/>
+    <rect x="20" y="18" width="46" height="46" rx="12" fill="#d9f6f0"/>
+    <g class="icon" color="#00796c" transform="translate(29 29)">
+      <path d="M1 6H27L21 0M27 18H1L7 24"/>
+    </g>
+    <text x="82" y="50" class="id teal" style="font-size:30px">maas</text>
+    <text x="22" y="97" class="body">Standard token exchange enabled</text>
+    <path d="M22 119H335" stroke="#d3e3e7"/>
+    <text x="22" y="151" class="label teal">CLIENT AUTHENTICATION</text>
+    <text x="22" y="182" class="body">Both backends use the same</text>
+    <text x="22" y="208" class="body">maas client ID and secret.</text>
+    <text x="22" y="247" class="label teal">GROUP MAPPER</text>
+    <text x="22" y="278" class="body">Adds group names to the token.</text>
+  </g>
+
+  <rect x="46" y="510" width="1228" height="72" rx="12" fill="#e0f2f0"/>
+  <text x="68" y="553" class="label teal">USER IDENTITY</text>
+  <path d="M238 527V565" stroke="#93c7c1"/>
+  <text x="262" y="540" class="body">Each backend exchanges the signed-in user’s access token at Keycloak.</text>
+  <text x="262" y="565" class="body">The new token still represents that user and carries their groups, such as standard-users.</text>
+
+  <text x="46" y="630" class="label">BUILT-IN KEYCLOAK CLIENTS</text>
+  <path d="M335 624H1274" stroke="#cbd7e4"/>
+  <text x="46" y="670" class="small" style="font-weight:bold">User accounts</text>
+  <text x="46" y="704" class="builtin">account</text>
+  <text x="46" y="734" class="builtin">account-console</text>
+  <path d="M428 655V758M873 655V758" stroke="#cbd7e4"/>
+  <text x="466" y="670" class="small" style="font-weight:bold">Realm administration</text>
+  <text x="466" y="704" class="builtin">admin-cli</text>
+  <text x="466" y="734" class="builtin">realm-management</text>
+  <text x="466" y="764" class="builtin">security-admin-console</text>
+  <text x="912" y="670" class="small" style="font-weight:bold">Identity brokering</text>
+  <text x="912" y="704" class="builtin">broker</text>
+</svg>

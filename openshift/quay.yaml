@@ -1,0 +1,190 @@
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: "chatbot-mobile"
+spec:
+  selector:
+    app: "chatbot-mobile"
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: "chatbot-web"
+spec:
+  selector:
+    app: "chatbot-web"
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "chatbot-mobile"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: "chatbot-mobile"
+  template:
+    metadata:
+      labels:
+        app: "chatbot-mobile"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: playground
+          image: "quay.io/asoliman/maas-user-quota-demo@sha256:2857d009ca498df2a47083d3cd6af290db2953a25a133317958e871d16f2af50"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: "chatbot-mobile-config"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: custom-ca
+              mountPath: /var/run/playground/trust
+              readOnly: true
+      volumes:
+        - name: custom-ca
+          secret:
+            secretName: "chatbot-mobile-config"
+            optional: true
+            items:
+              - key: ca.pem
+                path: ca.pem
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "chatbot-web"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: "chatbot-web"
+  template:
+    metadata:
+      labels:
+        app: "chatbot-web"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: playground
+          image: "quay.io/asoliman/maas-user-quota-demo@sha256:2857d009ca498df2a47083d3cd6af290db2953a25a133317958e871d16f2af50"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: "chatbot-web-config"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: custom-ca
+              mountPath: /var/run/playground/trust
+              readOnly: true
+      volumes:
+        - name: custom-ca
+          secret:
+            secretName: "chatbot-web-config"
+            optional: true
+            items:
+              - key: ca.pem
+                path: ca.pem
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: "chatbot-mobile"
+  annotations:
+    haproxy.router.openshift.io/timeout: 120s
+spec:
+  to:
+    kind: Service
+    name: "chatbot-mobile"
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+# Source: maas-user-quota-demo/templates/applications.yaml
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: "chatbot-web"
+  annotations:
+    haproxy.router.openshift.io/timeout: 120s
+spec:
+  to:
+    kind: Service
+    name: "chatbot-web"
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

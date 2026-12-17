@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: maas-playground
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"maas-playground:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"playground\")].image"}]'
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: maas-playground
+  template:
+    metadata:
+      labels:
+        app: maas-playground
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: playground
+          image: maas-playground:latest
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: maas-playground-config
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: custom-ca
+              mountPath: /var/run/playground/trust
+              readOnly: true
+      volumes:
+        - name: custom-ca
+          secret:
+            secretName: maas-playground-config
+            optional: true
+            items:
+              - key: ca.pem
+                path: ca.pem
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: maas-playground
+spec:
+  selector:
+    app: maas-playground
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

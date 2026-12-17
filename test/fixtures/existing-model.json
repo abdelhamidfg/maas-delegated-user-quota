@@ -1,0 +1,12 @@
+{
+  "metadata": {"name": "granite", "namespace": "shared", "uid": "ref-uid", "resourceVersion": "12"},
+  "spec": {},
+  "status": {
+    "phase": "Ready",
+    "httpRouteGatewayName": "maas-default-gateway",
+    "httpRouteGatewayNamespace": "openshift-ingress",
+    "httpRouteName": "granite-route",
+    "httpRouteNamespace": "shared",
+    "endpoint": "https://maas.apps.test.invalid/shared/granite"
+  }
+}

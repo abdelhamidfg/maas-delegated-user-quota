@@ -1,0 +1,722 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: dashboard-5-maas-application-usage-admin
+  namespace: redhat-ods-monitoring
+  labels:
+    app.kubernetes.io/managed-by: maas-chatbot-setup
+spec:
+  config:
+    display:
+      name: MaaS – Application Usage
+      description: Token usage and request performance for the selected period, based on observed OpenTelemetry counter changes.
+    duration: 1h
+    variables:
+      - kind: ListVariable
+        spec:
+          name: application
+          display:
+            name: Application
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: data-science-prometheus-datasource
+              labelName: application
+              matchers:
+                - maas_application_info{application!=""}
+      - kind: ListVariable
+        spec:
+          name: subscription
+          display:
+            name: Subscription
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: data-science-prometheus-datasource
+              labelName: subscription
+              matchers:
+                - maas_application_requests_total{subscription!=""}
+      - kind: ListVariable
+        spec:
+          name: model
+          display:
+            name: Model
+          allowAllValue: true
+          allowMultiple: true
+          defaultValue: $__all
+          plugin:
+            kind: PrometheusLabelValuesVariable
+            spec:
+              datasource:
+                kind: PrometheusDatasource
+                name: data-science-prometheus-datasource
+              labelName: model
+              matchers:
+                - maas_application_requests_total{model!=""}
+    # Each application creates a counter on its first event, with no initial zero.
+    # Subtract the starting sample per pod, falling back to the observed count
+    # for new series or a drop after a reset. Collapse collector labels first.
+    # Stats and table use the entire selection, even when queried as instant
+    # vectors. Trend panels compare each point to the fixed range start.
+    panels:
+      allTokens:
+        kind: Panel
+        spec:
+          display:
+            name: Total tokens
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      input:
+        kind: Panel
+        spec:
+          display:
+            name: Input tokens
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      output:
+        kind: Panel
+        spec:
+          display:
+            name: Output tokens
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      requests:
+        kind: Panel
+        spec:
+          display:
+            name: Requests
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model, status) (
+                            last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, status) (
+                          last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      rateLimited:
+        kind: Panel
+        spec:
+          display:
+            name: Rate limited
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model, status) (
+                            last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status="429"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status="429"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, status) (
+                          last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status="429"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      missing:
+        kind: Panel
+        spec:
+          display:
+            name: Missing usage
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: false
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum (
+                        (
+                          max by (application, service_instance_id, subscription, model) (
+                            last_over_time(maas_application_missing_usage_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model) (
+                            maas_application_missing_usage_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model) (
+                          last_over_time(maas_application_missing_usage_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                        )
+                      ) or vector(0)
+      tokens:
+        kind: Panel
+        spec:
+          display:
+            name: Tokens by application and type
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                display: line
+                lineWidth: 2
+                showPoints: auto
+              yAxis:
+                format:
+                  unit: decimal
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, token_type) (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ start()
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                        )
+                      )
+      traffic:
+        kind: Panel
+        spec:
+          display:
+            name: Requests by application
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                display: line
+                lineWidth: 2
+                showPoints: auto
+              yAxis:
+                format:
+                  unit: decimal
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application) (
+                        (
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ start()
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, status) (
+                          maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                        )
+                      )
+      latency:
+        kind: Panel
+        spec:
+          display:
+            name: P95 inference latency (seconds)
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                display: line
+                lineWidth: 2
+                showPoints: auto
+              yAxis:
+                format:
+                  unit: decimal
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      histogram_quantile(0.95,
+                        sum by (application, le) (
+                          (
+                            max by (application, service_instance_id, subscription, model, le) (
+                              maas_application_request_duration_seconds_bucket{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                            )
+                            -
+                            max by (application, service_instance_id, subscription, model, le) (
+                              maas_application_request_duration_seconds_bucket{application=~"$application",subscription=~"$subscription",model=~"$model"} @ start()
+                            )
+                          ) >= 0
+                          or
+                          max by (application, service_instance_id, subscription, model, le) (
+                            maas_application_request_duration_seconds_bucket{application=~"$application",subscription=~"$subscription",model=~"$model"}
+                          )
+                        )
+                      ) >= 0
+      failures:
+        kind: Panel
+        spec:
+          display:
+            name: Failed requests by application and status
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                display: line
+                lineWidth: 2
+                showPoints: auto
+              yAxis:
+                format:
+                  unit: decimal
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, status) (
+                        (
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status=~"[45].."}
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status=~"[45].."} @ start()
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, status) (
+                          maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model",status=~"[45].."}
+                        )
+                      )
+      breakdown:
+        kind: Panel
+        spec:
+          display:
+            name: Consumption in the selected period
+          plugin:
+            kind: Table
+            spec:
+              columnSettings:
+                - hide: true
+                  name: timestamp
+                - name: application
+                  header: Application
+                  enableSorting: true
+                  align: left
+                - name: subscription
+                  header: Subscription
+                  enableSorting: true
+                  align: left
+                - name: model
+                  header: Model
+                  enableSorting: true
+                  align: left
+                - name: 'value #1'
+                  header: Total tokens
+                  enableSorting: true
+                  align: right
+                  format:
+                    unit: decimal
+                    decimalPlaces: 0
+                - name: 'value #2'
+                  header: Input
+                  enableSorting: true
+                  align: right
+                  format:
+                    unit: decimal
+                    decimalPlaces: 0
+                - name: 'value #3'
+                  header: Output
+                  enableSorting: true
+                  align: right
+                  format:
+                    unit: decimal
+                    decimalPlaces: 0
+                - name: 'value #4'
+                  header: Requests
+                  enableSorting: true
+                  align: right
+                  format:
+                    unit: decimal
+                    decimalPlaces: 0
+              density: compact
+              pagination: true
+              transforms:
+                - kind: MergeSeries
+                  spec: {}
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, subscription, model) (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                        )
+                      )
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, subscription, model) (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="input"}[$__range] @ end())
+                        )
+                      )
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, subscription, model) (
+                        (
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, token_type) (
+                            maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, token_type) (
+                          last_over_time(maas_application_tokens_total{application=~"$application",subscription=~"$subscription",model=~"$model",token_type="output"}[$__range] @ end())
+                        )
+                      )
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: data-science-prometheus-datasource
+                    query: |-
+                      sum by (application, subscription, model) (
+                        (
+                          max by (application, service_instance_id, subscription, model, status) (
+                            last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                          )
+                          -
+                          max by (application, service_instance_id, subscription, model, status) (
+                            maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"} @ end() offset $__range
+                          )
+                        ) >= 0
+                        or
+                        max by (application, service_instance_id, subscription, model, status) (
+                          last_over_time(maas_application_requests_total{application=~"$application",subscription=~"$subscription",model=~"$model"}[$__range] @ end())
+                        )
+                      )
+    layouts:
+      - kind: Grid
+        spec:
+          display:
+            title: Usage in the selected period
+            collapse:
+              open: true
+          items:
+            - content:
+                $ref: '#/spec/panels/allTokens'
+              height: 5
+              width: 4
+              x: 0
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/input'
+              height: 5
+              width: 4
+              x: 4
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/output'
+              height: 5
+              width: 4
+              x: 8
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/requests'
+              height: 5
+              width: 4
+              x: 12
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/rateLimited'
+              height: 5
+              width: 4
+              x: 16
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/missing'
+              height: 5
+              width: 4
+              x: 20
+              "y": 0
+      - kind: Grid
+        spec:
+          display:
+            title: Running totals and P95 since the start of the selected period
+            collapse:
+              open: true
+          items:
+            - content:
+                $ref: '#/spec/panels/tokens'
+              height: 8
+              width: 12
+              x: 0
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/traffic'
+              height: 8
+              width: 12
+              x: 12
+              "y": 0
+            - content:
+                $ref: '#/spec/panels/latency'
+              height: 8
+              width: 12
+              x: 0
+              "y": 8
+            - content:
+                $ref: '#/spec/panels/failures'
+              height: 8
+              width: 12
+              x: 12
+              "y": 8
+      - kind: Grid
+        spec:
+          display:
+            title: Usage by subscription and model
+            collapse:
+              open: true
+          items:
+            - content:
+                $ref: '#/spec/panels/breakdown'
+              height: 8
+              width: 24
+              x: 0
+              "y": 0
