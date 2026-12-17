@@ -21,9 +21,22 @@ class RealmGeneration(unittest.TestCase):
         shutil.copytree(ROOT / "openshift/ai-apps-realm", self.root / "openshift/ai-apps-realm")
         for name in (".env.example", "generate-realm.py"):
             shutil.copy(ROOT / "openshift" / name, self.root / "openshift")
+        maas = "https://maas.apps.example.com"
+        clients = {"maas": {"rootUrl": maas, "redirectUris": [maas + "/*"], "webOrigins": [maas]}}
+        for name in ("chatbot-web", "chatbot-mobile"):
+            origin = f"https://{name}-demo.apps.example.com"
+            clients[name] = {
+                "rootUrl": origin,
+                "baseUrl": origin + "/",
+                "redirectUris": [origin + "/auth/callback"],
+                "webOrigins": [origin],
+                "attributes": {"post.logout.redirect.uris": origin + "/"},
+            }
+        values = self.root / "realm-values.yaml"
+        values.write_text(yaml.safe_dump({"clients": clients}), encoding="utf-8")
         self.command = [
             sys.executable, "openshift/generate-realm.py",
-            "--values", str(ROOT / "examples/ai-apps-urls.yaml"),
+            "--values", str(values),
             "--issuer", "https://keycloak.apps.example.com/realms/ai-apps",
             "--app-namespace", "demo", "--keycloak-namespace", "kc",
         ]

@@ -6,7 +6,7 @@ Run commands from the repository root. For the full installer workflow, start wi
 
 The [ai-apps realm chart](../openshift/ai-apps-realm/README.md) renders a Keycloak Operator `KeycloakRealmImport` from the supplied export. Install it once in the Keycloak project for a new realm. It is independent of the application release. Skip the import if `ai-apps` already exists.
 
-1. For a fresh environment, [generate matching realm and application manifests](../openshift/ai-apps-realm/README.md#generate-new-client-credentials) from the [target URLs](../examples/ai-apps-urls.yaml). The generator creates distinct web and mobile client credentials and one shared MaaS credential. Use `--inline` only for an isolated demo where all readers of the import CR are trusted with the credentials.
+1. For a fresh environment, [set the client URLs](../openshift/ai-apps-realm/README.md#prepare-the-client-urls) and [generate matching realm and application manifests](../openshift/ai-apps-realm/README.md#generate-new-client-credentials). The generator creates distinct web and mobile client credentials and one shared MaaS credential. Use `--inline` only for an isolated demo where all readers of the import CR are trusted with the credentials.
 2. If you already have credentials, skip generation and [reuse the existing Secrets](../openshift/ai-apps-realm/README.md#1-reuse-the-existing-credentials) with the realm Helm chart.
 3. Provision human test users in Keycloak or through federation. Assign a group entitled to a MaaS subscription and a model. The supplied export contains service accounts only. Configure [MaaS external OIDC](https://opendatahub-io.github.io/models-as-a-service/latest/advanced-administration/external-oidc/) for the issuer and the `maas` client.
 

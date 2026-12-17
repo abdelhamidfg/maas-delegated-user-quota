@@ -29,26 +29,54 @@ oc get keycloak.k8s.keycloak.org "$KC_NAME" -n "$KC_PROJECT" \
 
 If the fields are empty, verify how the database is configured. With the default pod-local H2 database, the Job can report `Done=True` and log a successful import while the live server still has no `ai-apps` realm. Repeating the Job cannot fix this. A direct Admin API import into that running server is temporary and will be lost on pod replacement. Switching databases requires a plan to preserve any existing data.
 
-After either import method, verify the live issuer before deploying the chatbots. Use the actual Keycloak HTTPS URL and a trusted certificate valid for that host. Replace every `apps.example.com` value in the example configuration. The following request should return HTTP 200 and the expected issuer.
+## Prepare the client URLs
+
+Both import methods use the same Helm values file. Set the project variables above, replace `apps.example.com` with your ingress domain, and confirm the public Keycloak issuer. If you use custom Routes, change the origins below to match them. Each origin must include `https://` and the host, with no path or trailing slash.
+
+Run this block in the same shell as the import commands. It writes URL settings to a temporary file and keeps credentials out of Helm values.
 
 ```sh
-curl --fail --silent --show-error "$ISSUER/.well-known/openid-configuration" |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["issuer"])'
+CLUSTER_DOMAIN=apps.example.com
+WEB_ORIGIN="https://chatbot-web-${APP_PROJECT}.${CLUSTER_DOMAIN}"
+MOBILE_ORIGIN="https://chatbot-mobile-${APP_PROJECT}.${CLUSTER_DOMAIN}"
+MAAS_ORIGIN="https://maas.${CLUSTER_DOMAIN}"
+ISSUER="https://keycloak-${KC_PROJECT}.${CLUSTER_DOMAIN}/realms/ai-apps"
+REALM_VALUES=$(mktemp)
+cat > "$REALM_VALUES" <<EOF
+keycloakCRName: "$KC_NAME"
+clients:
+  chatbot-web:
+    rootUrl: "$WEB_ORIGIN"
+    baseUrl: "$WEB_ORIGIN/"
+    redirectUris: ["$WEB_ORIGIN/auth/callback"]
+    webOrigins: ["$WEB_ORIGIN"]
+    attributes:
+      post.logout.redirect.uris: "$WEB_ORIGIN/"
+  chatbot-mobile:
+    rootUrl: "$MOBILE_ORIGIN"
+    baseUrl: "$MOBILE_ORIGIN/"
+    redirectUris: ["$MOBILE_ORIGIN/auth/callback"]
+    webOrigins: ["$MOBILE_ORIGIN"]
+    attributes:
+      post.logout.redirect.uris: "$MOBILE_ORIGIN/"
+  maas:
+    rootUrl: "$MAAS_ORIGIN"
+    redirectUris: ["$MAAS_ORIGIN/*"]
+    webOrigins: ["$MAAS_ORIGIN"]
+EOF
+helm lint --strict ./openshift/ai-apps-realm -f "$REALM_VALUES"
 ```
 
 ## Generate new client credentials
 
 Use this path once in a new environment with no `ai-apps` realm and no existing chatbot Secrets. For existing credentials, skip to [reuse the existing credentials](#1-reuse-the-existing-credentials). The [offline generator](../../openshift/generate-realm.py) runs `helm template` locally and fills the manifests after rendering. Generated secrets stay out of Helm values and release history.
 
-Use Helm and Python 3 with PyYAML (`python3 -m pip install PyYAML` in a virtual environment if needed). Set the namespace variables above and copy [the example](../../examples/ai-apps-urls.yaml). Edit the file for the target Routes and set `keycloakCRName` if different from `keycloak`. If the app project is `models-as-a-service`, replace the example `-demo` host suffix with `-models-as-a-service` for default Routes.
+Use Helm and Python 3 with PyYAML (`python3 -m pip install PyYAML` in a virtual environment if needed). [Prepare the client URLs](#prepare-the-client-urls) first to set `REALM_VALUES` and `ISSUER`.
 
 ```sh
-cp examples/ai-apps-urls.yaml /tmp/ai-apps-urls.yaml
-# Edit the URLs before continuing. Replace the issuer below as well.
 export ENV_NAME=demo
-export ISSUER=https://keycloak.apps.example.com/realms/ai-apps
 python3 openshift/generate-realm.py --environment "$ENV_NAME" \
-  --values /tmp/ai-apps-urls.yaml --issuer "$ISSUER" \
+  --values "$REALM_VALUES" --issuer "$ISSUER" \
   --app-namespace "$APP_PROJECT" --keycloak-namespace "$KC_PROJECT"
 ```
 
@@ -83,7 +111,7 @@ oc create -n "$APP_PROJECT" -f "$DIR/app-secrets.yaml"
 oc delete keycloakrealmimport ai-apps-import -n "$KC_PROJECT"
 ```
 
-Continue with [application deployment](../../docs/operations.md#deploy-from-quay). Skip the remaining Helm import steps on this page. A new generation creates independent credentials and cannot rotate an existing realm.
+[Verify the live issuer](#verify-the-live-issuer), then continue with [application deployment](../../docs/operations.md#deploy-from-quay). Skip the remaining Helm import steps on this page. A new generation creates independent credentials and cannot rotate an existing realm.
 
 ## 1. Reuse the existing credentials
 
@@ -104,28 +132,23 @@ python3 openshift/prepare-realm-secret.py --app-namespace "$APP_PROJECT" --keycl
 
 The copy is a snapshot. Keep credentials out of Helm values, command-line arguments and source control. A later rotation must be coordinated between Keycloak and the app Secrets.
 
-## 2. Set the URLs for the target cluster
+## 2. Review the client URLs
 
-[Default values](values.yaml) mirror the supplied export, including the chatbot web origins of `/*`. For another cluster, copy [the example override](../../examples/ai-apps-urls.yaml) and edit it to use the target Routes. The example uses exact chatbot origins. Avoid wildcard or path-based CORS origins for new installations.
+[Prepare the client URLs](#prepare-the-client-urls) if you have not already done so. Check that the two origins in `$REALM_VALUES` match the application Secrets and that the MaaS origin matches `MAAS_BASE_URL`. The overrides replace the wildcard chatbot web origins in the [exported defaults](values.yaml) with exact origins.
 
-```sh
-cp examples/ai-apps-urls.yaml /tmp/ai-apps-urls.yaml
-```
-
-For each client, set `rootUrl`, `baseUrl` (Home URL), `adminUrl`, `redirectUris` and `webOrigins`. Put `post.logout.redirect.uris` under `attributes` as a string. For each chatbot register its own `<APP_ORIGIN>/auth/callback`, logout URI `<APP_ORIGIN>/` and origin `<APP_ORIGIN>` with no path. Optional URL attributes such as `backchannel.logout.url` are supported. Leave Keycloak's built-in URL variables literal. Realm-level WebAuthn origins and the short verification URI are under `realmUris`.
+Each chatbot uses its own `<APP_ORIGIN>/auth/callback` for sign-in and `<APP_ORIGIN>/` for logout. The chart leaves `adminUrl` empty by default. If needed, set it on the client and add optional URL attributes such as `backchannel.logout.url` under `attributes`. Leave Keycloak's built-in URL variables literal. Realm-level WebAuthn origins and the short verification URI are under `realmUris`.
 
 ## 3. Validate, import and check the result
 
-Omit `-f /tmp/ai-apps-urls.yaml` to use the export's original URI settings. The server dry run validates the Kubernetes resource. It does not launch a Keycloak job or check the referenced credentials.
+The server dry run validates the Kubernetes resource. It does not launch a Keycloak job or check the referenced credentials.
 
 ```sh
-helm lint --strict ./openshift/ai-apps-realm -f /tmp/ai-apps-urls.yaml
 helm template ai-apps-import ./openshift/ai-apps-realm -n "$KC_PROJECT" \
-  --set-string keycloakCRName="$KC_NAME" -f /tmp/ai-apps-urls.yaml |
+  -f "$REALM_VALUES" |
   oc create -n "$KC_PROJECT" --dry-run=server --validate=strict -f -
 
 helm install ai-apps-import ./openshift/ai-apps-realm -n "$KC_PROJECT" \
-  --set-string keycloakCRName="$KC_NAME" -f /tmp/ai-apps-urls.yaml
+  -f "$REALM_VALUES"
 
 oc wait -n "$KC_PROJECT" --for=condition=Done keycloakrealmimport/ai-apps-import --timeout=5m
 oc get keycloakrealmimport ai-apps-import -n "$KC_PROJECT" -o jsonpath='{.status.conditions}'
@@ -135,4 +158,13 @@ Check for `Done=True` and `HasErrors=False`. Verify the clients and groups in Ke
 
 ```sh
 helm uninstall ai-apps-import -n "$KC_PROJECT"
+```
+
+## Verify the live issuer
+
+After either import method, confirm that the public Keycloak endpoint returns HTTP 200 and the issuer matches `$ISSUER` before deploying the chatbots.
+
+```sh
+curl --fail --silent --show-error "$ISSUER/.well-known/openid-configuration" |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["issuer"])'
 ```

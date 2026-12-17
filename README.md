@@ -243,7 +243,6 @@ The final command should return no project. [Cleanup](openshift/keycloak/README.
 │   ├── demos/                 Interactive quota examples
 │   ├── images/                Architecture diagram
 │   └── operations.md          Manual deployment, builds and troubleshooting
-├── examples/                  Realm URLs and subscription examples
 ├── maas-playground-app/       Node.js application and container build context
 │   ├── public/                Browser UI
 │   ├── test/                  Node.js tests
