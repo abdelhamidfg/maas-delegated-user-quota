@@ -119,6 +119,7 @@ class Setup(unittest.TestCase):
             self.assertEqual((link["namespace"], link["name"]), ("shared", model))
             if kind == "MaaSSubscription":
                 self.assertEqual(link["tokenRateLimits"], [{"limit": 500, "window": "4m"}])
+                self.assertEqual(doc["spec"]["tokenMetadata"], {"costCenter": "frontend-apps", "organizationId": "sandbox"})
         self.assertEqual(docs["Subscription", "rhbk-operator"]["spec"]["channel"], "stable-v26.6")
         kc = docs["Keycloak", "keycloak"]
         self.assertEqual(kc["spec"]["hostname"]["hostname"], "keycloak-sandbox.apps.test.invalid")
@@ -148,6 +149,8 @@ class Setup(unittest.TestCase):
             self.assertEqual(docs["Route", app]["spec"]["host"], url[8:])
             settings = docs["Secret", app + "-config"]["stringData"]
             self.assertEqual(settings["MAAS_BASE_URL"], "https://maas.apps.test.invalid")
+            self.assertEqual(json.loads(settings["MAAS_QUOTA_LOOKUP"])["routes"],
+                             {"shared/granite": "shared/<httpRouteName>"})
             self.assertEqual(settings["CHATBOT_CLIENT_ID"], app)
             self.assertEqual(settings["APP_ORIGIN"], url)
             self.assertEqual(settings["OIDC_ISSUER"], ISSUER)
@@ -231,6 +234,10 @@ class Setup(unittest.TestCase):
             self.assertEqual((ref["namespace"], ref["name"]), ("shared", "granite"))
         endpoint = "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
         self.assertEqual(self.read("secret-chatbot-web-config")["data"][endpoint], "")
+        # Older installations lack the lookup even when the deployed image supports it.
+        web = self.read("secret-chatbot-web-config")
+        expected_lookup = web["data"].pop("MAAS_QUOTA_LOOKUP")
+        (self.tmp / "secret-chatbot-web-config").write_text(json.dumps(web))
         mobile = self.read("secret-chatbot-mobile-config")
         mobile["data"][endpoint] = base64.b64encode(b"https://custom.example.com/v1/metrics").decode()
         (self.tmp / "secret-chatbot-mobile-config").write_text(json.dumps(mobile))
@@ -239,6 +246,7 @@ class Setup(unittest.TestCase):
         dashboard = self.tmp / "persesdashboard-dashboard-5-maas-application-usage-admin"
         self.assertTrue(dashboard.exists())
         self.assertEqual(self.read("secret-chatbot-mobile-config"), mobile)
+        self.assertEqual(self.read("secret-chatbot-web-config")["data"]["MAAS_QUOTA_LOOKUP"], expected_lookup)
         self.assertIn(b"redhat-ods-monitoring.svc:4318/v1/metrics",
                       base64.b64decode(self.read("secret-chatbot-web-config")["data"][endpoint]))
         waits = (self.tmp / "waits").read_text()
@@ -256,6 +264,28 @@ class Setup(unittest.TestCase):
             del self.env[setting]
         self.assertFalse((self.tmp / "namespace-sandbox").exists())
         self.assertFalse((self.tmp / "tenant").exists())
+
+    def test_upgrade_quota_lookup_preserves_other_routes_and_custom_service(self):
+        args = ("--maas-model", "shared/granite", "--skip-dashboard")
+        self.install(*args)
+        key = "MAAS_QUOTA_LOOKUP"
+        web, mobile = "secret-chatbot-web-config", "secret-chatbot-mobile-config"
+        def configure(name, settings):
+            secret = self.read(name)
+            secret["data"][key] = base64.b64encode(json.dumps(settings).encode()).decode()
+            (self.tmp / name).write_text(json.dumps(secret))
+            return secret
+        lookup = json.loads(base64.b64decode(self.read(web)["data"][key]))
+        lookup["routes"] = {"shared/granite": "shared/old", "other/model": "other/route"}
+        configure(web, lookup)
+        custom = configure(mobile, {**lookup, "baseUrl": "https://custom.example.com"})
+        self.install(*args)
+        lookup["routes"]["shared/granite"] = "shared/granite-route"
+        self.assertEqual(json.loads(base64.b64decode(self.read(web)["data"][key])), lookup)
+        self.assertEqual(self.read(mobile), custom)
+        waits = (self.tmp / "waits").read_text()
+        self.assertIn("rollout restart deployment/chatbot-web", waits)
+        self.assertNotIn("rollout restart deployment/chatbot-mobile", waits)
 
     def test_install_and_rerun(self):
         self.env["MAAS_TOKENS_PER_MINUTE"] = "5000"
@@ -291,6 +321,10 @@ class Setup(unittest.TestCase):
             self.assertEqual(url, f"https://{name}-sandbox.apps.test.invalid")
             self.assertEqual(base64.b64decode(data["APP_ORIGIN"]).decode(), url)
             settings = {k: base64.b64decode(v).decode() for k, v in data.items()}
+            self.assertEqual(json.loads(settings["MAAS_QUOTA_LOOKUP"]), {
+                "baseUrl": "http://limitador-limitador.kuadrant-system.svc:8080",
+                "subscriptionNamespace": "models-as-a-service",
+                "routes": {"shared/granite": "shared/granite-route"}})
             self.assertTrue(settings["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"].endswith(":4318/v1/metrics"))
             subprocess.run(["node", "--input-type=module", "-e",
                             "import {configFromEnv} from './maas-playground-app/config.js'; import fs from 'node:fs'; "

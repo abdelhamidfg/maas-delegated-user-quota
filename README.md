@@ -187,7 +187,7 @@ Run the scenarios back to back. If either account was recently used, wait one fu
 
 ![Alice's mobile playground shows frontend-apps-subscription, 500 tokens per 4 minutes, 0 tokens remaining and the HTTP 429 error above the message box.](docs/images/chatbot-mobile-quota-429.png)
 
-The screenshot shows an example subscription ID of `sub-test`. In your playground, select **`frontend-apps-subscription`** and keep the same model throughout. If **Remaining after last request** says **Unavailable**, use the HTTP 429 message to verify enforcement.
+The screenshot shows an example subscription ID of `sub-test`. In your playground, select **`frontend-apps-subscription`** and keep the same model throughout. If **Remaining after last request** says **Unavailable**, check the [balance lookup](openshift/maas/README.md#remaining-tokens-in-the-playground). If requests keep succeeding after the quota is exhausted, [verify token accounting](openshift/maas/README.md#verify-token-accounting).
 
 #### Scenario 2. One quota for Alice across both apps
 

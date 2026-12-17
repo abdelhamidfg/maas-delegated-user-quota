@@ -43,6 +43,27 @@ The default limit is 500 tokens per four minutes. The existing variable `MAAS_TO
 MAAS_TOKENS_PER_MINUTE=5000 ./install.sh demo3 --maas-model rhoai-deploy/qwen25-05b-maas
 ```
 
+### Verify token accounting
+
+The subscription sets `spec.tokenMetadata.costCenter` to `frontend-apps` and `organizationId` to the chatbot project. These are demo attribution values. The quota counters still use the subscription, model and user. On gateways affected by [Kuadrant issue 391](https://github.com/Kuadrant/wasm-shim/issues/391), missing telemetry fields can prevent both the quota check and the usage report from reaching Limitador. With `failureMode: allow`, requests can succeed even when the policy reports `Enforced=True`.
+
+If requests keep succeeding after the limit, check the subscription and look for missing fields in the gateway logs. The log filter below prints only matching field errors.
+
+```sh
+oc get maassubscription frontend-apps-subscription -n models-as-a-service \
+  -o jsonpath='{.spec.tokenMetadata}{"\n"}{.spec.modelRefs}{"\n"}'
+oc logs -n openshift-ingress deployment/maas-default-gateway-data-science-gateway-class \
+  --all-pods=true --since=10m | grep -Eo 'NoSuchKey\("(costCenter|organizationId)"\)'
+```
+
+Use the [quota walkthrough](../../README.md#user-guide-for-testing-quotas) to confirm the next request returns HTTP 429 after one user exhausts the allowance. Check that the model reports `usage.total_tokens` in completed responses. A missing balance in the playground alone does not establish whether enforcement works.
+
+### Remaining tokens in the playground
+
+Step 9 configures `MAAS_QUOTA_LOOKUP` in both application Secrets using the selected MaaSModelRef and its published HTTPRoute. Offline preview shows `<httpRouteName>` because the route is known only during installation. The lookup uses the internal Limitador service when the gateway omits the remaining-token header. The application pods must be able to reach that service.
+
+Rerun the installer with the same project and model to update older Secrets. It preserves custom Limitador endpoints and subscription namespaces. For the default service it updates the selected model's mapping and retains other route entries. A configuration change restarts the affected chatbot and ends its in-memory sessions. See the [manual lookup settings](../../docs/operations.md#try-the-demo) for other deployments.
+
 ## Shared endpoint override
 
 The chatbot checks the origin of model URLs before sending an API key. On some clusters the gateway advertises its cloud load balancer while the chatbot uses the public OpenShift Route. Verify that `https://maas.<ingress-domain>` serves this gateway and that the model owner approves changing the published URL for all clients.

@@ -134,6 +134,7 @@ TEST_USER_SECRET=ai-apps-test-users
 MONITORING_NS=redhat-ods-monitoring
 DASHBOARD_NAME=dashboard-5-maas-application-usage-admin
 METRICS_ENDPOINT=
+MODEL_ROUTE=
 if "$DASHBOARD"; then
     METRICS_ENDPOINT="http://data-science-collector-collector.$MONITORING_NS.svc:4318/v1/metrics"
 fi
@@ -171,7 +172,8 @@ app_secret() {
     local app=$1
     jq --arg app "$app" --arg origin "https://$(app_host "$app")" \
        --arg issuer "$OIDC_ISSUER" --arg maas "$MAAS_BASE_URL" --arg id "$MAAS_CLIENT_ID" \
-       --arg ns "$DEPLOYMENT_NS" --arg metrics "$METRICS_ENDPOINT" --rawfile defaults openshift/.env.example '
+       --arg ns "$DEPLOYMENT_NS" --arg metrics "$METRICS_ENDPOINT" --rawfile defaults openshift/.env.example \
+       --arg model "$MODEL_NS/$MODEL_NAME" --arg route "$MODEL_ROUTE" '
         def password($key):
           if .preview then "<redacted>"
           elif (.data[$key] // "") == "" then error("Missing " + $key)
@@ -181,11 +183,14 @@ app_secret() {
         {apiVersion:"v1",kind:"Secret",type:"Opaque",metadata:{name:($app+"-config"),namespace:$ns},
           stringData:($env + {APP_NAME:$app,APP_ORIGIN:$origin,OIDC_ISSUER:$issuer,OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:$metrics,
           CHATBOT_CLIENT_ID:$app,CHATBOT_CLIENT_SECRET:password(($app|ascii_upcase|gsub("-";"_"))+"_CLIENT_SECRET"),
-          MAAS_BASE_URL:$maas,MAAS_CLIENT_ID:$id,MAAS_CLIENT_SECRET:password("MAAS_CLIENT_SECRET")})}'
+          MAAS_BASE_URL:$maas,MAAS_CLIENT_ID:$id,MAAS_CLIENT_SECRET:password("MAAS_CLIENT_SECRET"),
+          MAAS_QUOTA_LOOKUP:({baseUrl:"http://limitador-limitador.kuadrant-system.svc:8080",
+            subscriptionNamespace:"models-as-a-service",routes:{($model):$route}} | tojson)})}'
 }
 
 if "$PREVIEW"; then
     printf '# Preview only. Do not apply. Credentials are redacted.\n'
+    MODEL_ROUTE="$MODEL_NS/<httpRouteName>"
     for file in operator postgresql keycloak; do printf '%s\n' '---'; manifest "$file"; done
     realm_manifest
     printf '# MaaS tenant issuerUrl=%s clientId=%s\n' "$OIDC_ISSUER" "$MAAS_CLIENT_ID"
@@ -422,25 +427,27 @@ for app in "${APPS[@]}"; do
     if [[ -z "$existing" ]]; then
         project_oc get secret "$CLIENT_SECRET" -o json | app_secret "$app" | project_oc create -f -
     else
-        # Check identity settings and credential equality, preserving local TTL, CA and telemetry choices.
-        {
+        # Keep credentials on stdin and patch only the optional settings that need changes.
+        patch=$({
             project_oc get secret "$CLIENT_SECRET" -o json | app_secret "$app"
             project_oc get secret "$app-config" -o json
-        } | jq -se '.[0].stringData as $want | .[1].data as $live |
-            all(["APP_NAME","APP_ORIGIN","OIDC_ISSUER","CHATBOT_CLIENT_ID","CHATBOT_CLIENT_SECRET",
+        } | jq -sc '.[0].stringData as $want | .[1].data as $live |
+            if all(["APP_NAME","APP_ORIGIN","OIDC_ISSUER","CHATBOT_CLIENT_ID","CHATBOT_CLIENT_SECRET",
                  "MAAS_BASE_URL","MAAS_CLIENT_ID","MAAS_CLIENT_SECRET"][];
-                . as $key | $live[$key]==($want[$key]|@base64))' >/dev/null ||
-            die "$app-config differs from the expected OIDC settings. Resolve the mismatch before retrying."
-        if "$DASHBOARD"; then
-            # Preserve a custom collector and patch only a missing or empty endpoint.
-            patch=$(project_oc get secret "$app-config" -o json | jq -cr --arg endpoint "$METRICS_ENDPOINT" '
-                if (.data.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT // "") == "" then
-                  {metadata:{resourceVersion:.metadata.resourceVersion},data:{OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:($endpoint|@base64)}}
-                else empty end')
-            if [[ -n "$patch" ]]; then
-                project_oc patch secret "$app-config" --type=merge -p "$patch"
-                restart_apps+=("$app")
-            fi
+                . as $key | $live[$key]==($want[$key]|@base64))
+            then . else error("Unexpected OIDC settings") end |
+            ($want.MAAS_QUOTA_LOOKUP | fromjson) as $lookup |
+            (($live.MAAS_QUOTA_LOOKUP // "") | @base64d | if . == "" then null else fromjson end) as $old |
+            {metadata:{resourceVersion:.[1].metadata.resourceVersion},data:{}} |
+            if $want.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT != "" and ($live.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT // "") == ""
+            then .data.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=($want.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT|@base64) else . end |
+            if $old == null or ($old.baseUrl == $lookup.baseUrl and
+              $old.subscriptionNamespace == $lookup.subscriptionNamespace and ($old.routes * $lookup.routes) != $old.routes)
+            then .data.MAAS_QUOTA_LOOKUP=(((($old // {}) * $lookup) | tojson) | @base64) else . end |
+            select(.data != {})') || die "Check OIDC settings and quota configuration in $app-config."
+        if [[ -n "$patch" ]]; then
+            project_oc patch secret "$app-config" --type=merge -p "$patch"
+            restart_apps+=("$app")
         fi
     fi
 done

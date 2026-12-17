@@ -10,6 +10,10 @@ metadata:
     maas-chatbot-setup/model-ref: "${MODEL_NS}/${MODEL_NAME}"
     openshift.io/display-name: "frontend-apps-subscription – ${DEPLOYMENT_NS}"
 spec:
+  # The gateway's telemetry expressions read both fields during quota checks and reports.
+  tokenMetadata:
+    costCenter: frontend-apps
+    organizationId: "${DEPLOYMENT_NS}"
   owner:
     groups:
       - name: standard-users

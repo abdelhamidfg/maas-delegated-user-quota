@@ -78,6 +78,9 @@ verify_model_endpoint() {
             .uid == $uid and (.wait | not) and (.pending | not) and ($stage != "published" or .ready)
         ' <<<"$plan" >/dev/null || die "MaaSModelRef $MODEL_NS/$MODEL_NAME changed during endpoint update."
     fi
+    if [[ "$stage" == published ]]; then
+        MODEL_ROUTE=$(jq -er .route <<<"$plan")
+    fi
 }
 
 check_model_platform() {

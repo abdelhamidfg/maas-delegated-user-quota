@@ -117,7 +117,7 @@ elif verb == "patch" and kind == "secret":
     path = root / ("secret-" + args[2])
     obj = json.loads(path.read_text())
     patch = json.loads(args[-1])
-    assert list(patch["data"]) == ["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"]
+    assert patch["data"] and set(patch["data"]) <= {"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "MAAS_QUOTA_LOOKUP"}
     obj["data"].update(patch["data"])
     path.write_text(json.dumps(obj))
 elif verb == "get" and kind == "gateway.gateway.networking.k8s.io":

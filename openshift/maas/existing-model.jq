@@ -8,7 +8,8 @@
 | .metadata.namespace as $namespace
 | .spec.endpointOverride as $specOverride
 | .status.endpoint as $endpoint
-| {namespace: $namespace, uid: .metadata.uid, ready: (.status.phase == "Ready"), patch: []} as $plan
+| {namespace: $namespace, uid: .metadata.uid, ready: (.status.phase == "Ready"), patch: [],
+   route: (.status.httpRouteNamespace + "/" + .status.httpRouteName)} as $plan
 | if .metadata.deletionTimestamp or ($namespace // "") == "" then error("MaaSModelRef is unavailable")
   elif .status.phase != "Ready" and
     (any(.status.conditions[]?; .type == "RuntimeReady" and .status == "True") | not)
