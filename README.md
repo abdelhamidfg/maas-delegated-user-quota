@@ -73,27 +73,47 @@ The [`MaaSSubscription`](openshift/maas/subscription.yaml) named `frontend-apps-
 
 ## Requirements
 
+Almost everything in this section is verified automatically. Run the read-only precheck first and work from its PASS/FAIL report instead of auditing the cluster by hand:
+
+```sh
+./install.sh demo3 --maas-model rhoai-deploy/qwen25-05b-maas --precheck
+```
+
 ### Minimum hardware requirements
 
-The following values come from the [application chart](chart/values.yaml) and [PostgreSQL manifest](openshift/keycloak/postgresql.yaml). Allow additional capacity for the Keycloak Operator, Keycloak and the existing platform services. The installer uses their operator defaults.
+The following values come from the [application chart](chart/values.yaml) and [PostgreSQL manifest](openshift/keycloak/postgresql.yaml). Keycloak and its Operator use their defaults; allow roughly one additional CPU core and 1 GiB of memory for them beyond the table, plus the existing platform services.
 
 | Component | CPU request / limit | Memory request / limit | Storage |
 | --- | --- | --- | --- |
 | Each of two chatbot pods | 50m / 500m | 96 MiB / 256 MiB | Ephemeral |
 | PostgreSQL | 250m / unset | 256 MiB / 512 MiB | 2 GiB ReadWriteOnce |
 
-The pinned chatbot image targets Linux AMD64. The chatbot project needs no GPU. An existing MaaS model provides inference.
+The pinned chatbot image targets Linux AMD64. The chatbot project needs no GPU: inference runs on the existing MaaS model listed under software requirements.
 
 ### Minimum software requirements
 
-- OpenShift 4.19.9+, OpenShift AI 3.5+, Connectivity Link 1.2+, cert-manager and a working [MaaS platform](openshift/maas/README.md#openshift-ai-35-prerequisites).
-- Red Hat Operators catalog with the Red Hat build of Keycloak Operator channel `stable-v26.6`, a default storage class and trusted wildcard ingress TLS.
-- Bash, an authenticated `oc` CLI, Helm 3, jq 1.6+, OpenSSL, curl 7.71+ and `envsubst`. The read-only precheck also uses Python 3.9+.
-- For the dashboard, OpenShift AI monitoring with Perses, Prometheus and the OTLP HTTP collector. Use `--skip-dashboard` during precheck and installation if monitoring is unavailable.
+**On the cluster** (each row maps to a named precheck):
+
+| Requirement | Minimum | Notes |
+| --- | --- | --- |
+| Existing MaaS model | One chat-capable `MaaSModelRef`, Ready (or `RuntimeReady=True`), published through `https://maas.<ingress-domain>` | **This quickstart deploys no model** — it connects to one the platform owner already registered with MaaS, selected with `--maas-model [namespace/]name`. Keep it in its own namespace so cleanup leaves it in place. See [selecting a reference](openshift/maas/README.md#select-a-reference) |
+| OpenShift | 4.19.9+ | |
+| OpenShift AI | 3.5+ | `DataScienceCluster` Ready, with MaaS managed (`aigateway.modelsAsAService`, or the older `kserve.modelsAsService`) |
+| Working MaaS platform | — | Kuadrant, Authorino and Limitador Ready, `maas-api` and payload processors available, tenant Ready, `maas.<ingress-domain>` reachable. See [MaaS prerequisites](openshift/maas/README.md#openshift-ai-35-prerequisites) |
+| Connectivity Link | 1.2+ | |
+| cert-manager | — | Including its webhook |
+| Red Hat build of Keycloak | channel `stable-v26.6` | From the Red Hat Operators catalog; override with `RHBK_CHANNEL` |
+| Storage | Default StorageClass | Backs PostgreSQL's 2 GiB claim |
+| Ingress | Trusted wildcard TLS and DNS | New Routes for Keycloak and both chatbots |
+| Monitoring | User Workload Monitoring enabled | MaaS usage metrics depend on it |
+| Dashboard (optional) | OpenShift AI monitoring with Perses, Prometheus and the OTLP HTTP collector | Otherwise pass `--skip-dashboard` to precheck and installation |
+| Registry access | `quay.io` and `registry.redhat.io` | Chatbot image and PostgreSQL image pulls |
+
+**On your workstation:** Bash, Git, an authenticated `oc` CLI, Helm 3, jq 1.6+, OpenSSL, curl 7.71+ and `envsubst`. The read-only precheck also uses Python 3.9+.
 
 ### Required user permissions
 
-The full installer creates a project, installs a namespaced Operator, lists Routes across projects, reads the shared model and gateway, and manages grants in `models-as-a-service`. It also configures **the shared MaaS tenant's OIDC issuer** and, by default, a dashboard in `redhat-ods-monitoring`. Review [permissions and tenant impact](openshift/keycloak/README.md#before-installation) with your platform administrator.
+In practice, run the full installer as a cluster administrator on an isolated demo cluster. The precheck's **Installer privileges** step verifies the exact RBAC verbs, which cover: creating a project, installing a namespaced Operator, listing Routes across projects, reading the shared model and gateway, and managing grants in `models-as-a-service`. The installer also configures **the shared MaaS tenant's OIDC issuer** and, by default, a dashboard in `redhat-ods-monitoring`. Review [permissions and tenant impact](openshift/keycloak/README.md#before-installation) with your platform administrator.
 
 ## Deploy
 
@@ -130,7 +150,7 @@ Choose a new chatbot project or the installer project that already owns `fronten
    ./install.sh "$PROJECT" --maas-model "$MODEL"
    ```
 
-The installer leaves model workloads and gateway listeners untouched. If step 8 reports the gateway load balancer URL, keep the project and grants. You can resume the installation after verifying the public MaaS Route with the model owner. Review the [shared endpoint override](openshift/maas/README.md#shared-endpoint-override) before using `--set-model-endpoint` and [tenant ownership](openshift/keycloak/README.md#what-changes-on-the-shared-tenant) before using `--replace-oidc`. To change the token count for the four-minute window, set `MAAS_TOKENS_PER_MINUTE` on each install or rerun.
+The installer leaves model workloads and gateway listeners untouched. If the installer stops because the model reference advertises the gateway load-balancer URL instead of a public Route, keep the project and grants; resume the installation after verifying the public MaaS Route with the model owner. Review the [shared endpoint override](openshift/maas/README.md#shared-endpoint-override) before using `--set-model-endpoint` and [tenant ownership](openshift/keycloak/README.md#what-changes-on-the-shared-tenant) before using `--replace-oidc`. To change the token count for the four-minute window, set `MAAS_TOKENS_PER_MINUTE` on each install or rerun. Despite the variable's name, the value applies to the whole four-minute window, not to each minute.
 
 For an existing Keycloak realm and application Secrets, follow the [application-only Helm or YAML deployment](docs/operations.md#deploy-from-quay).
 
